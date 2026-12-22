@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
+import { assetSelectOptions } from "../lib/assetFamily.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
@@ -247,13 +248,7 @@ export default function GreentaggingPage() {
           as="select"
           value={assetFilter}
           onChange={(event) => setAssetFilter(event.target.value)}
-          options={[
-            { value: "", label: "All assets" },
-            ...assets.map((asset) => ({
-              value: asset.id,
-              label: `${asset.name}${asset.site?.name ? ` · ${asset.site.name}` : ""}`,
-            })),
-          ]}
+          options={assetSelectOptions(assets, "All assets", { withSite: true })}
         />
       </div>
 
@@ -284,13 +279,7 @@ export default function GreentaggingPage() {
               value={form.assetId}
               onChange={updateField}
               required
-              options={[
-                { value: "", label: "Select asset" },
-                ...assets.map((asset) => ({
-                  value: asset.id,
-                  label: `${asset.name}${asset.site?.name ? ` · ${asset.site.name}` : ""}`,
-                })),
-              ]}
+              options={assetSelectOptions(assets, "Select asset", { withSite: true })}
             />
             <FormField
               label="Assign to"

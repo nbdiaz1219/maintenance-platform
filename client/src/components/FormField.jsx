@@ -58,11 +58,21 @@ export default function FormField({
       {label}
       {as === "select" ? (
         <select {...shared}>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {options.map((option) =>
+            option.options ? (
+              <optgroup key={option.label} label={option.label}>
+                {option.options.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ),
+          )}
         </select>
       ) : as === "textarea" ? (
         <textarea {...shared} rows={4} />

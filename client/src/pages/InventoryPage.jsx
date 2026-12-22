@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
+import { assetSelectOptions, groupAssets } from "../lib/assetFamily.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
@@ -59,10 +60,8 @@ export default function InventoryPage() {
     loadData();
   }, [assetFilter]);
 
-  const assetOptions = useMemo(
-    () => assets.map((asset) => ({ value: asset.id, label: asset.name })),
-    [assets],
-  );
+  const assetOptions = useMemo(() => assetSelectOptions(assets), [assets]);
+  const assetGroups = useMemo(() => groupAssets(assets), [assets]);
 
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -120,10 +119,14 @@ export default function InventoryPage() {
             className="mt-2 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm md:max-w-sm"
           >
             <option value="">All units</option>
-            {assets.map((asset) => (
-              <option key={asset.id} value={asset.id}>
-                {asset.name}
-              </option>
+            {assetGroups.map((group) => (
+              <optgroup key={group.family} label={`${group.family} · ${group.assets.length}`}>
+                {group.assets.map((asset) => (
+                  <option key={asset.id} value={asset.id}>
+                    {asset.name}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>

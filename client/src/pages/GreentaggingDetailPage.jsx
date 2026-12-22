@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
+import { assetSelectOptions } from "../lib/assetFamily.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
@@ -781,10 +782,7 @@ export default function GreentaggingDetailPage() {
               as="select"
               value={assignmentForm.assetId}
               onChange={(e) => setAssignmentForm((c) => ({ ...c, assetId: e.target.value }))}
-              options={assets.map((asset) => ({
-                value: asset.id,
-                label: `${asset.name}${asset.site?.name ? ` · ${asset.site.name}` : ""}`,
-              }))}
+              options={assetSelectOptions(assets, undefined, { withSite: true })}
             />
             <FormField
               label="Status"

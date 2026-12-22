@@ -8,6 +8,7 @@ import LoadingState from "../components/LoadingState.jsx";
 import PageHeader, { RecordLink } from "../components/PageHeader.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { formatDate } from "../utils/labels.js";
+import { assetFamily } from "../lib/assetFamily.js";
 
 const statusOptions = [
   { value: "OPERATIONAL", label: "Operational" },
@@ -106,7 +107,7 @@ export default function AssetDetailPage() {
     <div>
       <PageHeader
         title={asset.name}
-        description={asset.site?.name || "Unknown site"}
+        description={[assetFamily(asset.name), asset.site?.name || "Unknown site"].join(" · ")}
         action={
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge value={asset.operationalStatus} />
@@ -137,6 +138,10 @@ export default function AssetDetailPage() {
         <section className="flow-card p-6">
           <h3 className="text-lg font-semibold">Details</h3>
           <dl className="mt-4 space-y-3 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-stone-500">Family</dt>
+              <dd className="font-medium">{assetFamily(asset.name)}</dd>
+            </div>
             <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Serial number</dt>
               <dd className="font-medium">{asset.serialNumber || "—"}</dd>

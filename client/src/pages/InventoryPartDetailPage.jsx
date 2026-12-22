@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
+import { assetSelectOptions } from "../lib/assetFamily.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
@@ -124,7 +125,7 @@ export default function InventoryPartDetailPage() {
             as="select"
             value={form.assetId}
             onChange={updateField}
-            options={assets.map((asset) => ({ value: asset.id, label: asset.name }))}
+            options={assetSelectOptions(assets)}
             required
           />
           <FormField label="Part number" name="partNumber" value={form.partNumber} onChange={updateField} required />

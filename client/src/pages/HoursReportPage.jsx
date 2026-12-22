@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
+import { assetSelectOptions } from "../lib/assetFamily.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
@@ -144,10 +145,7 @@ export default function HoursReportPage() {
           as="select"
           value={filters.assetId}
           onChange={updateFilter}
-          options={[
-            { value: "", label: "All assets" },
-            ...filteredAssets.map((asset) => ({ value: asset.id, label: asset.name })),
-          ]}
+          options={assetSelectOptions(filteredAssets, "All assets")}
         />
         <div className="flex items-end">
           <button

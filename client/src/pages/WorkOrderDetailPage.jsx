@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
+import { assetSelectOptions } from "../lib/assetFamily.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { canEditWorkOrder, getRoleLabel, getWorkOrderFieldAccess } from "../lib/permissions.js";
 import ErrorBanner from "../components/ErrorBanner.jsx";
@@ -314,10 +315,7 @@ export default function WorkOrderDetailPage() {
                 as="select"
                 value={form.assetId}
                 onChange={updateField}
-                options={[
-                  { value: "", label: "No asset" },
-                  ...siteAssets.map((asset) => ({ value: asset.id, label: asset.name })),
-                ]}
+                options={assetSelectOptions(siteAssets, "No asset")}
               />
             ) : null}
             {fieldAccess.assigneeId ? (
