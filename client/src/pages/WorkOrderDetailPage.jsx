@@ -231,6 +231,45 @@ export default function WorkOrderDetailPage() {
 
       <ErrorBanner message={error} />
 
+      {workOrder.greenTagAssignment?.checklistItems?.some((item) => /^Step \d+ · /.test(item.label)) ? (
+        <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-lg font-semibold">Case A checklist</h3>
+            <Link
+              to={`/greentagging/${workOrder.greenTagAssignment.id}`}
+              className="text-sm font-semibold text-[#032d60] hover:underline"
+            >
+              Open {workOrder.greenTagAssignment.title}
+            </Link>
+          </div>
+          <CaseAGuide
+            items={workOrder.greenTagAssignment.checklistItems}
+            disabled={!can("greentagging:write") || submitting}
+            onToggle={async (item, completed) => {
+              setSubmitting(true);
+              setError("");
+              try {
+                const response = await api.patch(
+                  `/api/greentagging/${workOrder.greenTagAssignment.id}/checklist/${item.id}`,
+                  { completed },
+                );
+                setWorkOrder((current) => ({
+                  ...current,
+                  greenTagAssignment: {
+                    ...current.greenTagAssignment,
+                    checklistItems: response.data.checklistItems || [],
+                  },
+                }));
+              } catch (err) {
+                setError(getErrorMessage(err, "Unable to update checklist item"));
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          />
+        </section>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
           <h3 className="text-lg font-semibold">Timeline</h3>
@@ -258,45 +297,6 @@ export default function WorkOrderDetailPage() {
           </dl>
           {workOrder.description ? <p className="mt-4 whitespace-pre-line text-sm text-stone-600">{workOrder.description}</p> : null}
         </section>
-
-        {workOrder.greenTagAssignment?.checklistItems?.some((item) => /^Step \d+ · /.test(item.label)) ? (
-          <section className="rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)] lg:col-span-2">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-lg font-semibold">Case A checklist</h3>
-              <Link
-                to={`/greentagging/${workOrder.greenTagAssignment.id}`}
-                className="text-sm font-semibold text-[#032d60] hover:underline"
-              >
-                Open {workOrder.greenTagAssignment.title}
-              </Link>
-            </div>
-            <CaseAGuide
-              items={workOrder.greenTagAssignment.checklistItems}
-              disabled={!can("greentagging:write") || submitting}
-              onToggle={async (item, completed) => {
-                setSubmitting(true);
-                setError("");
-                try {
-                  const response = await api.patch(
-                    `/api/greentagging/${workOrder.greenTagAssignment.id}/checklist/${item.id}`,
-                    { completed },
-                  );
-                  setWorkOrder((current) => ({
-                    ...current,
-                    greenTagAssignment: {
-                      ...current.greenTagAssignment,
-                      checklistItems: response.data.checklistItems || [],
-                    },
-                  }));
-                } catch (err) {
-                  setError(getErrorMessage(err, "Unable to update checklist item"));
-                } finally {
-                  setSubmitting(false);
-                }
-              }}
-            />
-          </section>
-        ) : null}
 
         {isAuthenticated && editable ? (
           <form className="space-y-4 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]" onSubmit={handleSave}>

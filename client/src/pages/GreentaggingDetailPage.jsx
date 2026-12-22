@@ -448,8 +448,7 @@ export default function GreentaggingDetailPage() {
             </p>
             <h3 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900">Overall checklist</h3>
             <p className="mt-2 max-w-2xl text-sm text-stone-600">
-              Check off each step and attach photos as you work. Process case directions are further down if you
-              need stage-by-stage help.
+              Check off each step. Case A keeps the reference photo with that step.
             </p>
           </div>
           {overallItems.length ? (
@@ -458,6 +457,16 @@ export default function GreentaggingDetailPage() {
             </p>
           ) : null}
         </div>
+
+        {assignment.cases.some((item) => isCaseA(item.title)) ? (
+          <div className="mb-6">
+            <CaseAGuide
+              items={checklistItems}
+              disabled={!writable || submitting}
+              onToggle={toggleCaseACheck}
+            />
+          </div>
+        ) : null}
 
         {writable ? (
           <form

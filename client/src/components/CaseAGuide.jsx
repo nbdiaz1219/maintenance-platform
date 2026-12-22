@@ -7,8 +7,8 @@ export default function CaseAGuide({ items = [], onToggle, disabled = false }) {
     <ol className="space-y-4">
       {CASE_A_STEPS.map((step) => (
         <li key={step.n} className="overflow-hidden rounded-md border border-stone-200 bg-white">
-          <div className="grid md:grid-cols-[220px_minmax(0,1fr)]">
-            <img src={step.image} alt={step.alt} className="h-52 w-full bg-stone-100 object-cover md:h-full" />
+          <div className="grid lg:grid-cols-[minmax(280px,460px)_minmax(0,1fr)]">
+            <img src={step.image} alt={step.alt} className="w-full bg-stone-100 object-contain" />
             <div className="p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Step {step.n}</p>
               <ul className="mt-2 space-y-2">
