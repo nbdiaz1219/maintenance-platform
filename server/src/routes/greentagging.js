@@ -21,7 +21,11 @@ const {
   DEFAULT_GREEN_TAG_CHECKLIST,
   applyStatusCompletedAt,
   missingStandardCases,
+  isCaseATitle,
+  caseAChecklistItems,
+  checklistForCases,
 } = require("../services/greenTagDefaults");
+const { createGreentagWorkOrder } = require("../services/greentagWorkOrder");
 const { handleMulterUpload, publicUrlFor, deleteUploadedFile } = require("../lib/uploads");
 
 const router = express.Router();
@@ -37,6 +41,7 @@ const assignmentInclude = {
     },
   },
   assignee: { select: { id: true, name: true, email: true, role: true } },
+  workOrder: { select: { id: true, code: true, title: true, status: true } },
   cases: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
   checklistItems: {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -64,6 +69,41 @@ async function getAssignmentForUser(id, user) {
     where: { id, ...buildGreenTagSiteFilter(siteIds) },
     include: assignmentInclude,
   });
+}
+
+async function ensureCaseAWorkOrder(assignment, requesterId) {
+  if (!assignment) return assignment;
+  const hasCaseA = (assignment.cases || []).some((item) => isCaseATitle(item.title));
+  if (!hasCaseA) return assignment;
+
+  const wanted = caseAChecklistItems();
+  const have = new Set((assignment.checklistItems || []).map((item) => item.label));
+  const missing = wanted.filter((item) => !have.has(item.label));
+  if (missing.length) {
+    await prisma.greenTagChecklistItem.createMany({
+      data: missing.map((item) => ({
+        assignmentId: assignment.id,
+        label: item.label,
+        sortOrder: item.sortOrder,
+      })),
+    });
+  }
+
+  if (!assignment.workOrderId && assignment.asset?.siteId) {
+    const workOrder = await createGreentagWorkOrder({
+      title: assignment.title,
+      summary: assignment.summary,
+      asset: assignment.asset,
+      assigneeId: assignment.assigneeId,
+      requesterId,
+    });
+    await prisma.greenTagAssignment.updateMany({
+      where: { id: assignment.id, workOrderId: null },
+      data: { workOrderId: workOrder.id },
+    });
+  }
+
+  return assignment;
 }
 
 async function assertActiveAssignee(assigneeId) {
@@ -110,8 +150,10 @@ router.get("/", ...greentaggingRead, async (req, res, next) => {
 
 router.get("/:id", ...greentaggingRead, async (req, res, next) => {
   try {
-    const assignment = await getAssignmentForUser(req.params.id, req.user);
+    let assignment = await getAssignmentForUser(req.params.id, req.user);
     if (!assignment) return res.status(404).json({ error: "Greentagging assignment not found" });
+    await ensureCaseAWorkOrder(assignment, req.user.id);
+    assignment = await getAssignmentForUser(req.params.id, req.user);
     res.json(assignment);
   } catch (error) {
     next(error);
@@ -126,11 +168,21 @@ router.post("/", ...greentaggingWrite, validate(createGreenTagAssignmentSchema),
     await assertActiveAssignee(req.validated.assigneeId);
 
     const cases = normalizeCases(req.validated.cases);
-    const checklistItems = DEFAULT_GREEN_TAG_CHECKLIST.map((item) => ({
-      label: item.label,
-      sortOrder: item.sortOrder,
-    }));
+    const checklistItems = checklistForCases(cases);
     const status = req.validated.status || "OPEN";
+    const assigneeId = req.validated.assigneeId || null;
+    const opensCaseA = cases.some((item) => isCaseATitle(item.title));
+    let workOrderId = null;
+    if (opensCaseA) {
+      const workOrder = await createGreentagWorkOrder({
+        title: req.validated.title,
+        summary: req.validated.summary,
+        asset,
+        assigneeId,
+        requesterId: req.user.id,
+      });
+      workOrderId = workOrder.id;
+    }
 
     const assignment = await prisma.greenTagAssignment.create({
       data: {
@@ -138,10 +190,11 @@ router.post("/", ...greentaggingWrite, validate(createGreenTagAssignmentSchema),
         summary: req.validated.summary || null,
         instructions: req.validated.instructions || null,
         assetId: req.validated.assetId,
-        assigneeId: req.validated.assigneeId || null,
+        assigneeId,
         status,
         dueAt: req.validated.dueAt || null,
         completedAt: status === "COMPLETED" ? new Date() : null,
+        workOrderId,
         cases: { create: cases },
         checklistItems: { create: checklistItems },
       },

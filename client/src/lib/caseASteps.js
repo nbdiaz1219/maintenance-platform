@@ -234,6 +234,10 @@ export const CASE_A_STEPS = [
   },
 ];
 
+export function caseACheckLabel(step, check) {
+  return `Step ${step.n} · ${check.kind}: ${check.text}`;
+}
+
 export function isCaseA(title) {
   return /^case\s*a\b/i.test(String(title || "").trim());
 }

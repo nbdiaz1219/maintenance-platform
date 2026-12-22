@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { canEditWorkOrder, getRoleLabel, getWorkOrderFieldAccess } from "../lib/permissions.js";
+import CaseAGuide from "../components/CaseAGuide.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
 import LoadingState from "../components/LoadingState.jsx";
@@ -255,8 +256,47 @@ export default function WorkOrderDetailPage() {
               <dd className="font-medium">{formatDate(workOrder.completedAt)}</dd>
             </div>
           </dl>
-          {workOrder.description ? <p className="mt-4 text-sm text-stone-600">{workOrder.description}</p> : null}
+          {workOrder.description ? <p className="mt-4 whitespace-pre-line text-sm text-stone-600">{workOrder.description}</p> : null}
         </section>
+
+        {workOrder.greenTagAssignment?.checklistItems?.some((item) => /^Step \d+ · /.test(item.label)) ? (
+          <section className="rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)] lg:col-span-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold">Case A checklist</h3>
+              <Link
+                to={`/greentagging/${workOrder.greenTagAssignment.id}`}
+                className="text-sm font-semibold text-[#032d60] hover:underline"
+              >
+                Open {workOrder.greenTagAssignment.title}
+              </Link>
+            </div>
+            <CaseAGuide
+              items={workOrder.greenTagAssignment.checklistItems}
+              disabled={!can("greentagging:write") || submitting}
+              onToggle={async (item, completed) => {
+                setSubmitting(true);
+                setError("");
+                try {
+                  const response = await api.patch(
+                    `/api/greentagging/${workOrder.greenTagAssignment.id}/checklist/${item.id}`,
+                    { completed },
+                  );
+                  setWorkOrder((current) => ({
+                    ...current,
+                    greenTagAssignment: {
+                      ...current.greenTagAssignment,
+                      checklistItems: response.data.checklistItems || [],
+                    },
+                  }));
+                } catch (err) {
+                  setError(getErrorMessage(err, "Unable to update checklist item"));
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            />
+          </section>
+        ) : null}
 
         {isAuthenticated && editable ? (
           <form className="space-y-4 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]" onSubmit={handleSave}>

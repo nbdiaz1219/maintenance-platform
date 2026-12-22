@@ -123,10 +123,47 @@ function missingStandardCases(existingCases = []) {
   return DEFAULT_GREEN_TAG_CASES.filter((item) => !titles.has(item.title.toUpperCase()));
 }
 
+function isCaseATitle(title) {
+  return /^case\s*a\b/i.test(String(title || "").trim());
+}
+
+/** One checklist row per Case A check. Labels match the client guide. */
+function caseAChecklistItems() {
+  const items = [];
+  let step = null;
+  let sortOrder = 100;
+  for (const raw of CASE_A_DIRECTIONS.split("\n")) {
+    const line = raw.trim();
+    const stepMatch = line.match(/^Step (\d+)$/);
+    if (stepMatch) {
+      step = stepMatch[1];
+      continue;
+    }
+    if (!line || !step) continue;
+    items.push({ label: `Step ${step} · ${line}`, sortOrder });
+    sortOrder += 1;
+  }
+  return items;
+}
+
+function checklistForCases(cases) {
+  const items = DEFAULT_GREEN_TAG_CHECKLIST.map((item) => ({
+    label: item.label,
+    sortOrder: item.sortOrder,
+  }));
+  if ((cases || []).some((item) => isCaseATitle(item.title))) {
+    items.push(...caseAChecklistItems());
+  }
+  return items;
+}
+
 module.exports = {
   GREEN_TAG_CASE_LETTERS,
   DEFAULT_GREEN_TAG_CASES,
   DEFAULT_GREEN_TAG_CHECKLIST,
   applyStatusCompletedAt,
   missingStandardCases,
+  isCaseATitle,
+  caseAChecklistItems,
+  checklistForCases,
 };

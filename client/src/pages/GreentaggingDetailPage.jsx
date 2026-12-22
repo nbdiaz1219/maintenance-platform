@@ -294,7 +294,22 @@ export default function GreentaggingDetailPage() {
   const stepIndex = pipelineStepIndex(assignment.status);
   const casesDone = assignment.cases.filter((item) => item.status === "COMPLETED").length;
   const checklistItems = assignment.checklistItems || [];
-  const checklistDone = checklistItems.filter((item) => item.completedAt).length;
+  const overallItems = checklistItems.filter((item) => !/^Step \d+ · /.test(item.label));
+  const checklistDone = overallItems.filter((item) => item.completedAt).length;
+
+  async function toggleCaseACheck(item, completed) {
+    if (!item) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api.patch(`/api/greentagging/${id}/checklist/${item.id}`, { completed });
+      setAssignment(response.data);
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to update checklist item"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div>
@@ -351,7 +366,7 @@ export default function GreentaggingDetailPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <a href="#overall-checklist" className="font-semibold text-[#032d60] hover:underline">
-              Checklist {checklistDone}/{checklistItems.length || 0}
+              Checklist {checklistDone}/{overallItems.length || 0}
             </a>
             <span className="text-stone-400">·</span>
             <span className="text-stone-500">
@@ -437,9 +452,9 @@ export default function GreentaggingDetailPage() {
               need stage-by-stage help.
             </p>
           </div>
-          {checklistItems.length ? (
+          {overallItems.length ? (
             <p className="rounded-full bg-[#0176d3]/20 px-3 py-1 text-sm font-semibold text-[#0b5cab]">
-              {checklistDone}/{checklistItems.length} done
+              {checklistDone}/{overallItems.length} done
             </p>
           ) : null}
         </div>
@@ -485,7 +500,7 @@ export default function GreentaggingDetailPage() {
           </pre>
         ) : null}
 
-        {checklistItems.length === 0 ? (
+        {overallItems.length === 0 ? (
           <div className="rounded border border-dashed border-[#d8e6fe] bg-stone-50 px-4 py-8 text-center">
             <p className="text-sm text-stone-600">No checklist items yet.</p>
             {writable ? (
@@ -512,7 +527,7 @@ export default function GreentaggingDetailPage() {
           </div>
         ) : (
           <ul className="space-y-3">
-            {checklistItems.map((item) => {
+            {overallItems.map((item) => {
               const done = Boolean(item.completedAt);
               const photos = item.photos || [];
               return (
@@ -898,7 +913,22 @@ export default function GreentaggingDetailPage() {
                     <StatusBadge value={activeCase.status} />
                   </div>
                   {isCaseA(activeCase.title) ? (
-                    <CaseAGuide />
+                    <div>
+                      {assignment.workOrder ? (
+                        <p className="mb-3 text-sm text-stone-600">
+                          These checks are the work order{" "}
+                          <Link className="font-semibold text-[#032d60] hover:underline" to={`/workorders/${assignment.workOrder.id}`}>
+                            {assignment.workOrder.code}
+                          </Link>
+                          .
+                        </p>
+                      ) : null}
+                      <CaseAGuide
+                        items={checklistItems}
+                        disabled={!writable || submitting}
+                        onToggle={toggleCaseACheck}
+                      />
+                    </div>
                   ) : activeCase.directions ? (
                     <pre className="whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
                       {activeCase.directions}

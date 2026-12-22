@@ -61,6 +61,17 @@ router.get("/:id", ...workOrdersRead, async (req, res, next) => {
           include: { user: workOrderUserInclude },
           orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
         },
+        greenTagAssignment: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            checklistItems: {
+              orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+              select: { id: true, label: true, sortOrder: true, completedAt: true },
+            },
+          },
+        },
       },
     });
     if (!order) return res.status(404).json({ error: "Work order not found" });

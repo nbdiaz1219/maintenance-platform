@@ -4,7 +4,7 @@ import { api, getErrorMessage } from "../api/client.js";
 import FormField from "./FormField.jsx";
 import StatusBadge from "./StatusBadge.jsx";
 import CaseAGuide from "./CaseAGuide.jsx";
-import { isCaseA } from "../lib/caseASteps.js";
+import { caseACheckLabel, CASE_A_STEPS, isCaseA } from "../lib/caseASteps.js";
 import { caseSelectOptions, hasAllStandardCases, isAssignmentPayload } from "../lib/greenTagCases.js";
 
 /**
@@ -20,6 +20,30 @@ export default function GreentagCasesPanel({ assignment, writable, onAssignmentC
 
   useEffect(() => {
     setActiveCaseId(cases[0]?.id || "");
+  }, [assignmentId]);
+
+  useEffect(() => {
+    if (!assignmentId) return;
+    const hasCaseA = (assignment?.cases || []).some((item) => isCaseA(item.title));
+    const labels = new Set((assignment?.checklistItems || []).map((item) => item.label));
+    const missing = CASE_A_STEPS.some((step) =>
+      step.checks.some((check) => !labels.has(caseACheckLabel(step, check))),
+    );
+    if (!hasCaseA || !missing) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await api.get(`/api/greentagging/${assignmentId}`);
+        if (cancelled || !isAssignmentPayload(response.data)) return;
+        onAssignmentChange?.(response.data);
+      } catch {
+        // The guide still shows the steps. Checks save after the job reloads.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId]);
 
   useEffect(() => {
@@ -131,7 +155,26 @@ export default function GreentagCasesPanel({ assignment, writable, onAssignmentC
                 <StatusBadge value={activeCase.status} />
               </div>
               {isCaseA(activeCase.title) ? (
-                <CaseAGuide />
+                <CaseAGuide
+                  items={assignment?.checklistItems || []}
+                  disabled={!writable || busy}
+                  onToggle={async (item, completed) => {
+                    if (!assignmentId || !item) return;
+                    setBusy(true);
+                    onError?.("");
+                    try {
+                      const response = await api.patch(
+                        `/api/greentagging/${assignmentId}/checklist/${item.id}`,
+                        { completed },
+                      );
+                      if (isAssignmentPayload(response.data)) onAssignmentChange?.(response.data);
+                    } catch (err) {
+                      onError?.(getErrorMessage(err, "Unable to update checklist item"));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
               ) : activeCase.directions ? (
                 <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
                   {activeCase.directions}
