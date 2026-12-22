@@ -215,7 +215,14 @@ export default function AssetsPage() {
                     key={asset.id}
                     to={`/assets/${asset.id}`}
                     title={asset.name}
-                    subtitle={[group.family, asset.site?.name, asset.serialNumber].filter(Boolean).join(" · ")}
+                    subtitle={[
+                      group.family,
+                      asset.site?.name,
+                      asset.serialNumber,
+                      asset.salesforceStatus ? `Salesforce ${asset.salesforceStatus}` : asset.salesforceAccount,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                     badge={asset.operationalStatus}
                   />
                 ))}

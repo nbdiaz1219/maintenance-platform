@@ -10,6 +10,47 @@ import StatusBadge from "../components/StatusBadge.jsx";
 import { formatDate } from "../utils/labels.js";
 import { assetFamily } from "../lib/assetFamily.js";
 
+function SalesforcePanel({ asset }) {
+  const snapshot = asset.salesforceSnapshot && typeof asset.salesforceSnapshot === "object"
+    ? asset.salesforceSnapshot
+    : {};
+  const rows = [
+    ["Account", asset.salesforceAccount],
+    ["Status", asset.salesforceStatus],
+    ["Owner", snapshot.owner],
+    ["Intent", snapshot.intent],
+    ["Version", snapshot.version],
+    ["Current inspection", snapshot.inspection],
+    ["Current work order", snapshot.workOrder],
+    ["Updated in Salesforce", asset.salesforceModifiedAt ? formatDate(asset.salesforceModifiedAt) : ""],
+  ].filter(([, value]) => value);
+
+  return (
+    <section className="mt-6 flow-card p-6">
+      <h3 className="text-lg font-semibold">Salesforce</h3>
+      {asset.salesforceId ? (
+        <>
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            {rows.map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-stone-500">{label}</dt>
+                <dd className="mt-1 font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {snapshot.description ? (
+            <p className="mt-4 whitespace-pre-wrap text-sm text-stone-600">{snapshot.description}</p>
+          ) : null}
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-stone-500">
+          This unit is not linked yet. The link uses the serial number, and field notes stay on this record.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const statusOptions = [
   { value: "OPERATIONAL", label: "Operational" },
   { value: "DEGRADED", label: "Degraded" },
@@ -155,7 +196,9 @@ export default function AssetDetailPage() {
               <dd className="font-medium">{asset.workOrders?.length || 0}</dd>
             </div>
           </dl>
-          {asset.description ? <p className="mt-4 text-sm text-stone-600">{asset.description}</p> : null}
+          {asset.description ? (
+            <p className="mt-4 whitespace-pre-wrap text-sm text-stone-600">{asset.description}</p>
+          ) : null}
         </section>
 
         {isAuthenticated && can("assets:write") ? (
@@ -221,6 +264,8 @@ export default function AssetDetailPage() {
           </section>
         )}
       </div>
+
+      <SalesforcePanel asset={asset} />
 
       <section className="mt-6 flow-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

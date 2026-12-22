@@ -94,11 +94,12 @@ model User {
 // ——— Locations & equipment ———
 
 model Site {
-  id        String   @id @default(cuid())
-  name      String
-  address   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  address      String?
+  salesforceId String?  @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   assets     Asset[]
   workOrders WorkOrder[]
@@ -113,6 +114,12 @@ model Asset {
   description         String?
   serialNumber        String?                  @unique
   operationalStatus   AssetOperationalStatus   @default(OPERATIONAL)
+  salesforceId        String?                  @unique
+  salesforceModifiedAt DateTime?
+  salesforceAccount   String?
+  salesforceStatus    String?
+  /// Crew-facing Salesforce fields (intent, owner, version, inspection, work order, notes).
+  salesforceSnapshot  Json?
   installedAt         DateTime?
   createdAt           DateTime                 @default(now())
   updatedAt           DateTime                 @updatedAt
@@ -211,6 +218,12 @@ model SiteAccess {
   @@unique([userId, siteId])
   @@index([userId])
   @@index([siteId])
+}
+
+model IntegrationCursor {
+  key       String   @id
+  cursor    String
+  updatedAt DateTime @updatedAt
 }
 
 model AuditLog {

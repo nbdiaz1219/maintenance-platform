@@ -34,7 +34,8 @@
     "user:ensure": "node scripts/ensure-user.js",
     "user:ensure:local": "node scripts/ensure-user.js --local",
     "user:reset-password": "node scripts/reset-password.js",
-    "user:reset-link": "node scripts/issue-password-reset-link.js"
+    "user:reset-link": "node scripts/issue-password-reset-link.js",
+    "salesforce:pull": "node scripts/salesforce-pull.js"
   },
   "workspaces": [
     "client",
