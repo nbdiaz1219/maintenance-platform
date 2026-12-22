@@ -14,6 +14,8 @@ async function start() {
 
   server = app.listen(PORT, HOST, () => {
     console.log(`EMAT Tracking Database running on http://${HOST}:${PORT}`);
+    const { startSalesforceSchedule } = require("./src/services/salesforceSync");
+    startSalesforceSchedule();
   });
 }
 

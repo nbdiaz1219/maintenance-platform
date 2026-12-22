@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import CaseAGuide from "../components/CaseAGuide.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
 import LoadingState from "../components/LoadingState.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import { isCaseA } from "../lib/caseASteps.js";
 import { getRoleLabel } from "../lib/permissions.js";
 import { formatDate, statusLabel } from "../utils/labels.js";
 import {
@@ -886,13 +888,18 @@ export default function GreentaggingDetailPage() {
             </div>
 
             {activeCase ? (
-              <div className="mt-2 grid gap-6 lg:grid-cols-2" role="tabpanel">
+              <div
+                className={`mt-2 grid gap-6 ${isCaseA(activeCase.title) ? "" : "lg:grid-cols-2"}`}
+                role="tabpanel"
+              >
                 <div>
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <h4 className="text-xl font-semibold text-stone-900">{activeCase.title}</h4>
                     <StatusBadge value={activeCase.status} />
                   </div>
-                  {activeCase.directions ? (
+                  {isCaseA(activeCase.title) ? (
+                    <CaseAGuide />
+                  ) : activeCase.directions ? (
                     <pre className="whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
                       {activeCase.directions}
                     </pre>

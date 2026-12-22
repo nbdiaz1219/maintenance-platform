@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
 import FormField from "./FormField.jsx";
 import StatusBadge from "./StatusBadge.jsx";
+import CaseAGuide from "./CaseAGuide.jsx";
+import { isCaseA } from "../lib/caseASteps.js";
 import { caseSelectOptions, hasAllStandardCases, isAssignmentPayload } from "../lib/greenTagCases.js";
 
 /**
@@ -128,7 +130,9 @@ export default function GreentagCasesPanel({ assignment, writable, onAssignmentC
                 <h4 className="text-lg font-semibold text-stone-900">{activeCase.title}</h4>
                 <StatusBadge value={activeCase.status} />
               </div>
-              {activeCase.directions ? (
+              {isCaseA(activeCase.title) ? (
+                <CaseAGuide />
+              ) : activeCase.directions ? (
                 <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
                   {activeCase.directions}
                 </pre>

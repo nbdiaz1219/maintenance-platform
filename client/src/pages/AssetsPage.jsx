@@ -402,7 +402,15 @@ export default function AssetsPage() {
                         <div className="min-w-0">
                           <p className="truncate text-base font-semibold text-stone-900">{asset.name}</p>
                           <p className="mt-1 truncate text-sm text-stone-500">
-                            {[asset.site?.name, asset.serialNumber].filter(Boolean).join(" · ") || "No site"}
+                            {[
+                              asset.site?.name,
+                              asset.serialNumber,
+                              asset.salesforceStatus
+                                ? `Salesforce ${asset.salesforceStatus}`
+                                : asset.salesforceAccount,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "No site"}
                           </p>
                         </div>
                         <StatusBadge value={asset.operationalStatus} />

@@ -27,7 +27,8 @@
     "railway:migrate": "bash scripts/migrate-to-railway.sh",
     "railway:publish-mac": "bash scripts/publish-mac-to-railway.sh",
     "railway:publish-uploads": "bash scripts/publish-uploads-to-railway.sh",
-    "railway:bootstrap": "bash scripts/railway-bootstrap.sh"
+    "railway:bootstrap": "bash scripts/railway-bootstrap.sh",
+    "salesforce:pull": "node scripts/salesforce-pull.js"
   },
   "workspaces": [
     "client",
