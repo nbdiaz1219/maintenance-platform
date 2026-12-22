@@ -1,32 +1,16 @@
 const prisma = require("../lib/prisma");
-const { isSiteScopedRole } = require("../lib/permissions");
 
 const NO_ACCESS_PLACEHOLDER = "__no_site_access__";
 
 /**
  * @returns {Promise<string[]|null>}
- *   null  — unrestricted (ADMIN only)
- *   []    — authenticated but no sites (or unauthenticated) → empty results
- *   ids   — site-scoped list
+ *   null  — unrestricted for any authenticated role
+ *   []    — unauthenticated only
  */
 async function getAccessibleSiteIds(user) {
   if (!user) {
     return [];
   }
-
-  if (user.role === "ADMIN") {
-    return null;
-  }
-
-  if (isSiteScopedRole(user.role)) {
-    const rows = await prisma.siteAccess.findMany({
-      where: { userId: user.id },
-      select: { siteId: true },
-    });
-    return rows.map((row) => row.siteId);
-  }
-
-  // REQUESTER and other non-scoped authenticated roles: full site list (product reads).
   return null;
 }
 
@@ -58,19 +42,7 @@ async function assertSiteAccess(user, siteId) {
     });
   }
 
-  if (user.role === "ADMIN") {
-    return;
-  }
-
-  if (isSiteScopedRole(user.role)) {
-    const siteIds = await getAccessibleSiteIds(user);
-    if (!siteIds || !siteIds.includes(siteId)) {
-      throw Object.assign(new Error("Forbidden"), {
-        status: 403,
-        message: "You do not have access to this site",
-      });
-    }
-  }
+  return;
 }
 
 async function setUserSiteAccess(userId, siteIds, actorId) {

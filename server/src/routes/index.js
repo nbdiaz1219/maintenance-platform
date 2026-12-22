@@ -51,6 +51,8 @@ router.get("/api", (req, res) => {
       "/api/audit-logs",
       "/api/access-requests",
       "/api/access-requests/mine",
+      "/api/access-requests/queue",
+      "/api/access-requests/assignment-sites",
       "/api/sites",
       "/api/assets",
       "/api/inventory",

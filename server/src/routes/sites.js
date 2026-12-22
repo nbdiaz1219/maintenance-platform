@@ -4,7 +4,6 @@ const validate = require("../middleware/validate");
 const { sitesWrite, sitesDelete, sitesRead } = require("../middleware/routeGuards");
 const { createSiteSchema, updateSiteSchema } = require("../schemas/site");
 const { recordAudit } = require("../services/auditService");
-const { isSiteScopedRole } = require("../lib/permissions");
 const {
   getAccessibleSiteIds,
   buildSiteRecordFilter,
@@ -30,8 +29,14 @@ router.get("/", ...sitesRead, async (req, res, next) => {
 router.get("/:id", ...sitesRead, async (req, res, next) => {
   try {
     const siteIds = await getAccessibleSiteIds(req.user);
-    const site = await prisma.site.findFirst({
-      where: { id: req.params.id, ...buildSiteRecordFilter(siteIds) },
+    // Do not spread buildSiteRecordFilter here — it also sets `id` and would
+    // overwrite req.params.id, so findFirst returned an arbitrary accessible
+    // site (often Pittsburgh) instead of the requested one.
+    if (siteIds !== null && !siteIds.includes(req.params.id)) {
+      return res.status(404).json({ error: "Site not found" });
+    }
+    const site = await prisma.site.findUnique({
+      where: { id: req.params.id },
       include: { assets: true, workOrders: true },
     });
     if (!site) return res.status(404).json({ error: "Site not found" });
@@ -53,11 +58,24 @@ router.post("/", ...sitesWrite, validate(createSiteSchema), async (req, res, nex
       metadata: { name: site.name },
     });
 
-    if (isSiteScopedRole(req.user.role)) {
+    // Creator (if Operator) gets access; also grant every Ops Lead so org leads
+    // immediately see sites they or others just created.
+    if (req.user.role === "OPERATOR") {
       await prisma.siteAccess.upsert({
         where: { userId_siteId: { userId: req.user.id, siteId: site.id } },
         create: { userId: req.user.id, siteId: site.id },
         update: {},
+      });
+    }
+
+    const opsLeads = await prisma.user.findMany({
+      where: { role: "OPS_LEAD", status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (opsLeads.length > 0) {
+      await prisma.siteAccess.createMany({
+        data: opsLeads.map((lead) => ({ userId: lead.id, siteId: site.id })),
+        skipDuplicates: true,
       });
     }
 

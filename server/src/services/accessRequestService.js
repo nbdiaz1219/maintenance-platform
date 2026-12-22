@@ -2,6 +2,7 @@ const prisma = require("../lib/prisma");
 const { canManageRole, isSiteScopedRole } = require("../lib/permissions");
 const { recordAudit } = require("./auditService");
 const { notifyAccessRequestCreated, notifyAccountReady } = require("./notifyService");
+const { accessError } = require("../lib/accessApiErrors");
 
 const requestInclude = {
   requester: { select: { id: true, email: true, name: true, role: true, status: true } },
@@ -15,13 +16,38 @@ function serializeAccessRequest(request) {
   };
 }
 
+async function listAssignmentSites() {
+  return prisma.site.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+async function listAccessRequestQueue({ status } = {}) {
+  const [requests, assignmentSites] = await Promise.all([
+    listAccessRequests({ status }),
+    listAssignmentSites(),
+  ]);
+  return {
+    requests,
+    assignmentSites,
+    meta: {
+      siteCount: assignmentSites.length,
+      pendingCount: requests.filter((entry) => entry.status === "PENDING").length,
+      autoAssignSitesWhenEmpty: false,
+    },
+  };
+}
+
 async function assertNoPendingRequest(requesterId) {
   const pending = await prisma.accessRequest.findFirst({
     where: { requesterId, status: "PENDING" },
   });
 
   if (pending) {
-    throw Object.assign(new Error("You already have a pending access request"), { status: 409 });
+    throw accessError(409, "ALREADY_PENDING", "You already have a pending access request", {
+      requestId: pending.id,
+    });
   }
 }
 
@@ -34,13 +60,16 @@ async function validateSiteIds(siteIds) {
   });
 
   if (sites.length !== siteIds.length) {
-    throw Object.assign(new Error("One or more sites were not found"), { status: 400 });
+    throw accessError(400, "INVALID_SITE_IDS", "One or more sites were not found", {
+      requested: siteIds,
+      found: sites.map((site) => site.id),
+    });
   }
 }
 
 async function createAccessRequest(requester, data) {
   if (data.requestedRole === requester.role) {
-    throw Object.assign(new Error("You already have this role"), { status: 400 });
+    throw accessError(400, "ALREADY_HAS_ROLE", "You already have this role");
   }
 
   await assertNoPendingRequest(requester.id);
@@ -109,13 +138,15 @@ async function getAccessRequestById(id) {
 async function cancelAccessRequest(requester, requestId) {
   const existing = await prisma.accessRequest.findUnique({ where: { id: requestId } });
   if (!existing) {
-    throw Object.assign(new Error("Access request not found"), { status: 404 });
+    throw accessError(404, "NOT_FOUND", "Access request not found");
   }
   if (existing.requesterId !== requester.id) {
-    throw Object.assign(new Error("Forbidden"), { status: 403 });
+    throw accessError(403, "FORBIDDEN", "Forbidden");
   }
   if (existing.status !== "PENDING") {
-    throw Object.assign(new Error("Only pending requests can be cancelled"), { status: 400 });
+    throw accessError(400, "NOT_PENDING", "Only pending requests can be cancelled", {
+      status: existing.status,
+    });
   }
 
   const request = await prisma.accessRequest.update({
@@ -135,7 +166,7 @@ async function cancelAccessRequest(requester, requestId) {
 }
 
 async function resolveApprovalSiteIds(finalRole, requestedSiteIds, existing) {
-  if (!isSiteScopedRole(finalRole)) return [];
+  if (!isSiteScopedRole(finalRole)) return { siteIds: [], autoAssigned: false };
 
   const fromPayload = requestedSiteIds !== undefined;
   let siteIds = fromPayload
@@ -146,20 +177,9 @@ async function resolveApprovalSiteIds(finalRole, requestedSiteIds, existing) {
 
   if (siteIds.length > 0) {
     await validateSiteIds(siteIds);
-    return siteIds;
+    return { siteIds, autoAssigned: false };
   }
-
-  // Fully automated approve: when no sites were chosen, assign every site in the org.
-  const allSites = await prisma.site.findMany({
-    select: { id: true },
-    orderBy: { name: "asc" },
-  });
-  if (allSites.length === 0) {
-    throw Object.assign(new Error("Create a site before approving Ops Lead or Operator access"), {
-      status: 400,
-    });
-  }
-  return allSites.map((site) => site.id);
+  return { siteIds: [], autoAssigned: false };
 }
 
 async function approveAccessRequest(reviewer, requestId, { reviewNote, requestedRole, requestedSiteIds } = {}) {
@@ -173,18 +193,23 @@ async function approveAccessRequest(reviewer, requestId, { reviewNote, requested
   });
 
   if (!existing) {
-    throw Object.assign(new Error("Access request not found"), { status: 404 });
+    throw accessError(404, "NOT_FOUND", "Access request not found");
   }
   if (existing.status !== "PENDING") {
-    throw Object.assign(new Error("Only pending requests can be approved"), { status: 400 });
+    throw accessError(400, "NOT_PENDING", "Only pending requests can be approved", {
+      status: existing.status,
+    });
   }
 
   const finalRole = requestedRole || existing.requestedRole;
   if (!canManageRole(reviewer.role, finalRole)) {
-    throw Object.assign(new Error("Cannot assign this role"), { status: 403 });
+    throw accessError(403, "CANNOT_ASSIGN_ROLE", "Cannot assign this role", {
+      reviewerRole: reviewer.role,
+      requestedRole: finalRole,
+    });
   }
 
-  const siteIds = await resolveApprovalSiteIds(finalRole, requestedSiteIds, existing);
+  const { siteIds, autoAssigned } = await resolveApprovalSiteIds(finalRole, requestedSiteIds, existing);
 
   const reviewedAt = new Date();
 
@@ -212,6 +237,7 @@ async function approveAccessRequest(reviewer, requestId, { reviewNote, requested
         reviewerId: reviewer.id,
         reviewNote: reviewNote || null,
         reviewedAt,
+        requestedSiteIds: isSiteScopedRole(finalRole) ? siteIds : null,
       },
     });
   });
@@ -236,7 +262,12 @@ async function approveAccessRequest(reviewer, requestId, { reviewNote, requested
       entityType: "user",
       entityId: existing.requesterId,
       actorId: reviewer.id,
-      metadata: { siteIds, via: "access_request", accessRequestId: existing.id },
+      metadata: {
+        siteIds,
+        autoAssigned,
+        via: "access_request",
+        accessRequestId: existing.id,
+      },
     });
   }
 
@@ -262,6 +293,7 @@ async function approveAccessRequest(reviewer, requestId, { reviewNote, requested
     metadata: {
       requestedRole: finalRole,
       requestedSiteIds: siteIds,
+      autoAssigned,
       reviewNote: reviewNote || null,
       activatedAccount: existing.requester.status !== "ACTIVE",
     },
@@ -274,16 +306,23 @@ async function approveAccessRequest(reviewer, requestId, { reviewNote, requested
     via: "access_approved",
   });
 
-  return getAccessRequestById(requestId);
+  const approved = await getAccessRequestById(requestId);
+  return {
+    ...approved,
+    assignedSiteIds: siteIds,
+    autoAssignedSites: autoAssigned,
+  };
 }
 
 async function rejectAccessRequest(reviewer, requestId, reviewNote) {
   const existing = await prisma.accessRequest.findUnique({ where: { id: requestId } });
   if (!existing) {
-    throw Object.assign(new Error("Access request not found"), { status: 404 });
+    throw accessError(404, "NOT_FOUND", "Access request not found");
   }
   if (existing.status !== "PENDING") {
-    throw Object.assign(new Error("Only pending requests can be rejected"), { status: 400 });
+    throw accessError(400, "NOT_PENDING", "Only pending requests can be rejected", {
+      status: existing.status,
+    });
   }
 
   const request = await prisma.accessRequest.update({
@@ -312,6 +351,8 @@ module.exports = {
   createAccessRequest,
   listMyAccessRequests,
   listAccessRequests,
+  listAccessRequestQueue,
+  listAssignmentSites,
   getAccessRequestById,
   cancelAccessRequest,
   approveAccessRequest,

@@ -167,16 +167,16 @@ export default function WorkOrdersPage() {
         description="Create a job, attach the asset, and assign someone — all from this page."
         action={
           !isAuthenticated ? (
-            <Link to="/login" className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">
+            <Link to="/login" className="btn-primary">
               Sign in to create
             </Link>
           ) : !can("workorders:create") ? (
-            <span className="text-sm text-slate-400">You do not have permission to create work orders</span>
+            <span className="text-sm text-stone-500">You do not have permission to create work orders</span>
           ) : (
             <button
               type="button"
               onClick={() => createFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white"
+              className="btn-primary"
             >
               New work order
             </button>
@@ -186,7 +186,7 @@ export default function WorkOrdersPage() {
 
       <ErrorBanner message={error} />
       {createdNotice ? (
-        <div className="mb-4 rounded-xl border border-emerald-700/60 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-100">
+        <div className="notice mb-4">
           {createdNotice}
         </div>
       ) : null}
@@ -195,17 +195,17 @@ export default function WorkOrdersPage() {
         <form
           ref={createFormRef}
           id="create-work-order"
-          className="mb-6 grid gap-4 rounded-3xl border border-orange-500/30 bg-slate-800/90 p-6 shadow-sm md:grid-cols-2"
+          className="mb-6 grid gap-4 flow-card p-6 md:grid-cols-2"
           onSubmit={handleCreate}
         >
           <div className="md:col-span-2">
-            <h2 className="text-lg font-semibold text-white">Create work order</h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <h2 className="text-lg font-semibold">Create work order</h2>
+            <p className="mt-1 text-sm text-stone-500">
               Pick the site and asset for this job. You can also start from an asset page — that
               pre-fills these fields.
             </p>
             {selectedAsset || selectedSite ? (
-              <p className="mt-2 text-sm text-orange-200">
+              <p className="mt-2 text-sm text-stone-700">
                 {selectedAsset
                   ? `Asset: ${selectedAsset.name}${selectedSite ? ` · Site: ${selectedSite.name}` : ""}`
                   : selectedSite
@@ -293,7 +293,7 @@ export default function WorkOrdersPage() {
             <button
               type="submit"
               disabled={submitting || sites.length === 0 || !form.title.trim() || !form.siteId}
-              className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="btn-primary"
             >
               {submitting ? "Creating..." : "Create work order"}
             </button>
@@ -305,7 +305,7 @@ export default function WorkOrdersPage() {
       {!loading && workOrders.length === 0 ? <EmptyState message="No work orders yet. Create one above." /> : null}
       {!loading && workOrders.length > 0 ? (
         <div className="grid gap-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Open & recent</h2>
+          <h2 className="text-sm font-medium text-stone-500">Open & recent</h2>
           {workOrders.map((order) => (
             <RecordLink
               key={order.id}

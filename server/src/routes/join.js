@@ -209,50 +209,49 @@ function renderJoinPage({ teamUrl, macReady }) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Join EMAT</title>
   <style>
-    :root { color-scheme: dark; }
+    :root { color-scheme: light; }
     * { box-sizing: border-box; }
     body {
-      margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top left, rgba(249,115,22,.2), transparent 42%),
-                  linear-gradient(165deg, #020617 0%, #0f172a 50%, #111827 100%);
-      color: #f8fafc; display: grid; place-items: center; padding: 24px;
+      margin: 0; min-height: 100vh; font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #f4f4f1;
+      color: #1c1917; display: grid; place-items: center; padding: 24px;
     }
     .card {
-      width: min(620px, 100%); background: rgba(15,23,42,.92); border: 1px solid #334155;
-      border-radius: 24px; padding: 32px; box-shadow: 0 24px 60px rgba(0,0,0,.35);
+      width: min(620px, 100%); background: #fff; border: 1px solid #e7e5e4;
+      border-radius: 6px; padding: 32px;
     }
-    .eyebrow { margin: 0 0 8px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #fdba74; font-weight: 700; }
-    h1 { margin: 0 0 12px; font-size: 30px; }
-    p { margin: 0 0 16px; color: #94a3b8; line-height: 1.5; }
+    .eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: #78716c; }
+    h1 { margin: 0 0 12px; font-size: 22px; font-weight: 600; }
+    p { margin: 0 0 16px; color: #78716c; line-height: 1.5; }
     .url {
-      display: block; margin: 0 0 20px; padding: 12px 14px; border-radius: 12px;
-      background: #020617; border: 1px solid #334155; color: #fdba74; word-break: break-all; font-family: ui-monospace, monospace; font-size: 14px;
+      display: block; margin: 0 0 20px; padding: 12px 14px; border-radius: 6px;
+      background: #fafaf9; border: 1px solid #e7e5e4; color: #1c1917; word-break: break-all; font-family: ui-monospace, monospace; font-size: 14px;
     }
     .actions { display: grid; gap: 16px; }
     .btn {
       display: inline-flex; justify-content: center; align-items: center; text-decoration: none;
-      border-radius: 12px; padding: 12px 16px; font-weight: 700; font-size: 15px; border: 0; cursor: pointer;
+      border-radius: 6px; padding: 10px 16px; font-weight: 500; font-size: 15px; border: 0; cursor: pointer;
     }
-    .btn.primary { background: linear-gradient(90deg, #f97316, #f59e0b); color: white; }
+    .btn.primary { background: #1c1917; color: white; }
     .btn.copy {
-      background: #1e293b; color: #f8fafc; border: 1px solid #475569; flex-shrink: 0; min-width: 88px;
+      background: #fff; color: #1c1917; border: 1px solid #d6d3d1; flex-shrink: 0; min-width: 88px;
     }
-    .btn.copy.done { background: #14532d; border-color: #166534; }
-    .install .label { margin: 0 0 8px; color: #e2e8f0; font-weight: 700; font-size: 14px; }
+    .btn.copy.done { background: #f0fdf4; border-color: #bbf7d0; }
+    .install .label { margin: 0 0 8px; color: #1c1917; font-weight: 500; font-size: 14px; }
     .copy-row { display: flex; gap: 8px; align-items: stretch; }
     .hint, .warn { margin: 8px 0 0; font-size: 13px; }
     .hint.alt { margin-top: 4px; }
-    .hint.alt a { color: #fdba74; }
-    .warn { color: #fdba74; }
-    code { color: #fdba74; }
+    .hint.alt a { color: #1c1917; }
+    .warn { color: #b45309; }
+    code { color: #1c1917; }
     pre.term {
-      margin: 0; flex: 1; padding: 12px 14px; border-radius: 12px; overflow-x: auto;
-      background: #020617; border: 1px solid #334155; color: #e2e8f0;
+      margin: 0; flex: 1; padding: 12px 14px; border-radius: 6px; overflow-x: auto;
+      background: #fafaf9; border: 1px solid #e7e5e4; color: #1c1917;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45;
       white-space: pre-wrap; word-break: break-all;
     }
-    .note { margin-top: 24px; padding-top: 16px; border-top: 1px solid #334155; font-size: 13px; color: #94a3b8; }
-    .steps { margin: 0 0 18px; padding-left: 18px; color: #cbd5e1; }
+    .note { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e7e5e4; font-size: 13px; color: #78716c; }
+    .steps { margin: 0 0 18px; padding-left: 18px; color: #44403c; }
     .steps li { margin: 6px 0; }
   </style>
 </head>

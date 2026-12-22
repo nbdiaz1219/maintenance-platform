@@ -85,24 +85,19 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen justify-center overflow-y-auto bg-slate-950 px-4 py-8">
-      <div className="flow-orb -left-20 top-0 h-96 w-96 bg-orange-500/20" />
-      <div className="flow-orb right-0 top-1/4 h-80 w-80 bg-sky-500/15 [animation-delay:-4s]" />
-
-      <div className="flow-page relative mx-auto my-auto flex w-full max-w-md max-h-[calc(100dvh-4rem)] flex-col rounded-[2rem] border border-slate-600 bg-slate-900/95 p-8 shadow-[0_20px_60px_rgb(2,6,23,0.55)] backdrop-blur-md">
+    <div className="flex min-h-screen justify-center bg-[#f4f4f1] px-4 py-10">
+      <div className="flow-card my-auto flex w-full max-w-md max-h-[calc(100dvh-4rem)] flex-col p-8">
         <div className="shrink-0">
-          <p className="text-sm font-semibold uppercase tracking-[0.35em] text-orange-400">
-            EMAT Tracking Database
-          </p>
-          {version ? <p className="mt-2 text-xs text-slate-500">V{version}</p> : null}
-          <h2 className="mt-3 text-3xl font-bold">{mode === "login" ? "Sign in" : "Request access"}</h2>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="kicker">EMAT Tracking Database</p>
+          {version ? <p className="mt-1 text-xs text-stone-400">v{version}</p> : null}
+          <h2 className="mt-4 text-xl font-semibold">{mode === "login" ? "Sign in" : "Request access"}</h2>
+          <p className="mt-1 text-sm text-stone-500">
             {mode === "login"
               ? "Use your account after an admin has approved your access request."
               : "Submit a request. An admin approves it and assigns sites — no site selection needed here."}
           </p>
 
-          <div className="mt-6 flex gap-2 rounded-2xl bg-slate-700/80 p-1">
+          <div className="mt-6 flex gap-1 rounded-md border border-stone-200 bg-stone-50 p-1">
             {["login", "register"].map((value) => (
               <button
                 key={value}
@@ -113,8 +108,8 @@ export default function LoginPage() {
                   setSuccess("");
                 }}
                 className={[
-                  "flex-1 rounded-xl px-3 py-2 text-sm font-medium capitalize",
-                  mode === value ? "bg-slate-800 text-slate-100 shadow-sm" : "text-slate-400",
+                  "flex-1 rounded px-3 py-1.5 text-sm capitalize",
+                  mode === value ? "bg-white font-medium text-stone-900" : "text-stone-500",
                 ].join(" ")}
               >
                 {value === "register" ? "Request access" : value}
@@ -164,26 +159,18 @@ export default function LoginPage() {
             />
             {mode === "login" ? (
               <div className="-mt-2 text-right">
-                <Link to="/forgot-password" className="text-sm font-medium text-orange-400 hover:underline">
+                <Link to="/forgot-password" className="flow-link text-sm">
                   Forgot password?
                 </Link>
               </div>
             ) : null}
           </div>
 
-          <div className="mt-4 shrink-0 space-y-3 border-t border-slate-700/80 pt-4">
+          <div className="mt-4 shrink-0 space-y-3 border-t border-stone-200 pt-4">
             <ErrorBanner message={error} />
-            {success ? (
-              <div className="rounded-xl border border-orange-800 bg-orange-950/60 px-4 py-3 text-sm text-orange-100">
-                {success}
-              </div>
-            ) : null}
+            {success ? <div className="notice">{success}</div> : null}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
-            >
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
               {submitting
                 ? "Please wait..."
                 : mode === "login"

@@ -3,8 +3,8 @@
  *
  * Role mapping (UI labels):
  *   ADMIN      — full access, user/role management
- *   OPS_LEAD   — "Ops Lead": manage sites, assets, work orders for assigned locations
- *   OPERATOR   — "Operator": field work — update assigned work orders and maintain sites/assets
+ *   OPS_LEAD   — "Ops Lead": org-wide site/asset/work-order management + access review
+ *   OPERATOR   — "Operator": field work scoped to assigned sites via SiteAccess
  *   REQUESTER  — read data, create work orders
  */
 

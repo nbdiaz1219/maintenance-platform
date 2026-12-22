@@ -113,18 +113,18 @@ export default function AssetDetailPage() {
             {isAuthenticated && can("workorders:create") ? (
               <Link
                 to={`/workorders?siteId=${asset.siteId}&assetId=${asset.id}`}
-                className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white"
+                className="btn-primary"
               >
                 Create work order
               </Link>
             ) : null}
             <Link
               to={`/greentagging?assetId=${asset.id}`}
-              className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium"
+              className="btn-secondary"
             >
               Greentagging
             </Link>
-            <Link to="/assets" className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium">
+            <Link to="/assets" className="btn-secondary">
               Back to assets
             </Link>
           </div>
@@ -134,27 +134,27 @@ export default function AssetDetailPage() {
       <ErrorBanner message={error} />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
+        <section className="flow-card p-6">
           <h3 className="text-lg font-semibold">Details</h3>
           <dl className="mt-4 space-y-3 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-400">Serial number</dt>
+              <dt className="text-stone-500">Serial number</dt>
               <dd className="font-medium">{asset.serialNumber || "—"}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-400">Installed</dt>
+              <dt className="text-stone-500">Installed</dt>
               <dd className="font-medium">{formatDate(asset.installedAt)}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-400">Work orders</dt>
+              <dt className="text-stone-500">Work orders</dt>
               <dd className="font-medium">{asset.workOrders?.length || 0}</dd>
             </div>
           </dl>
-          {asset.description ? <p className="mt-4 text-sm text-slate-300">{asset.description}</p> : null}
+          {asset.description ? <p className="mt-4 text-sm text-stone-600">{asset.description}</p> : null}
         </section>
 
         {isAuthenticated && can("assets:write") ? (
-          <form className="space-y-4 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm" onSubmit={handleSave}>
+          <form className="space-y-4 flow-card p-6" onSubmit={handleSave}>
             <h3 className="text-lg font-semibold">Edit asset</h3>
             <FormField
               label="Site"
@@ -185,7 +185,7 @@ export default function AssetDetailPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className="btn-primary"
               >
                 Save changes
               </button>
@@ -194,7 +194,7 @@ export default function AssetDetailPage() {
                   type="button"
                   disabled={submitting}
                   onClick={handleDelete}
-                  className="rounded-xl border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700"
+                  className="rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-red-700"
                 >
                   Delete asset
                 </button>
@@ -202,14 +202,14 @@ export default function AssetDetailPage() {
             </div>
           </form>
         ) : (
-          <section className="rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
-            <p className="text-sm text-slate-400">
+          <section className="flow-card p-6">
+            <p className="text-sm text-stone-500">
               {!isAuthenticated
                 ? "Sign in to edit or delete this asset."
                 : "Ops Lead or Operator access is required to edit assets."}
             </p>
             {!isAuthenticated ? (
-              <Link to="/login" className="mt-4 inline-flex rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">
+              <Link to="/login" className="mt-4 inline-flex btn-primary">
                 Sign in
               </Link>
             ) : null}
@@ -217,20 +217,20 @@ export default function AssetDetailPage() {
         )}
       </div>
 
-      <section className="mt-6 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
+      <section className="mt-6 flow-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-semibold">Work orders</h3>
           {isAuthenticated && can("workorders:create") ? (
             <Link
               to={`/workorders?siteId=${asset.siteId}&assetId=${asset.id}`}
-              className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200"
+              className="btn-secondary"
             >
               New work order
             </Link>
           ) : null}
         </div>
         {!asset.workOrders?.length ? (
-          <p className="mt-4 text-sm text-slate-400">No work orders for this asset yet.</p>
+          <p className="mt-4 text-sm text-stone-500">No work orders for this asset yet.</p>
         ) : (
           <div className="mt-4 grid gap-3">
             {[...(asset.workOrders || [])]
@@ -248,22 +248,22 @@ export default function AssetDetailPage() {
         )}
       </section>
 
-      <section className="mt-6 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
+      <section className="mt-6 flow-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-semibold">Inventory parts</h3>
           <Link
             to={`/inventory?assetId=${id}`}
-            className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200"
+            className="btn-secondary"
           >
             Manage inventory
           </Link>
         </div>
         {inventoryParts.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-400">No parts recorded for this unit yet.</p>
+          <p className="mt-4 text-sm text-stone-500">No parts recorded for this unit yet.</p>
         ) : (
-          <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100">
+          <div className="mt-4 overflow-hidden rounded-md border border-stone-200">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-700/70 text-xs uppercase tracking-wide text-slate-400">
+              <thead className="bg-stone-50 text-xs font-medium text-stone-500">
                 <tr>
                   <th className="px-4 py-3">Part number</th>
                   <th className="px-4 py-3">Location</th>
@@ -272,14 +272,14 @@ export default function AssetDetailPage() {
               </thead>
               <tbody>
                 {inventoryParts.map((part) => (
-                  <tr key={part.id} className="border-t border-slate-700">
+                  <tr key={part.id} className="border-t border-stone-200">
                     <td className="px-4 py-3">
-                      <Link to={`/inventory/${part.id}`} className="font-medium text-orange-400 hover:underline">
+                      <Link to={`/inventory/${part.id}`} className="flow-link">
                         {part.partNumber}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{part.location}</td>
-                    <td className="px-4 py-3 text-slate-300">{part.quantity}</td>
+                    <td className="px-4 py-3 text-stone-600">{part.location}</td>
+                    <td className="px-4 py-3 text-stone-600">{part.quantity}</td>
                   </tr>
                 ))}
               </tbody>

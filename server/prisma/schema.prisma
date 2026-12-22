@@ -156,6 +156,7 @@ model WorkOrder {
 
   notes       WorkOrderNote[]
   timeEntries WorkOrderTimeEntry[]
+  greenTagAssignment GreenTagAssignment?
 
   @@index([siteId])
   @@index([assetId])
@@ -301,6 +302,10 @@ model GreenTagAssignment {
   completedAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  /// Work order opened automatically when this return from the field was logged.
+  workOrderId String?    @unique
+  workOrder   WorkOrder? @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
 
   cases          GreenTagCase[]
   checklistItems GreenTagChecklistItem[]

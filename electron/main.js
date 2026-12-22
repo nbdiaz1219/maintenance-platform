@@ -208,7 +208,7 @@ function createWindow(url) {
     minWidth: 960,
     minHeight: 640,
     title: APP_NAME,
-    backgroundColor: "#020617",
+    backgroundColor: "#f4f4f1",
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

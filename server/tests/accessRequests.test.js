@@ -128,7 +128,28 @@ describeIfDb("access requests", () => {
     expect(updatedUser.role).toBe("REQUESTER");
   });
 
-  it("auto-assigns all org sites when approve sends an empty site list", async () => {
+  it("returns review queue with embedded assignment sites", async () => {
+    const { response: adminResponse } = await registerUser(app, { role: "ADMIN" });
+    const adminToken = adminResponse.body.token;
+    const site = await createSite(app, adminToken, { name: "Queue Plant" });
+
+    const { response: requesterResponse } = await registerUser(app, { role: "REQUESTER" });
+    await request(app)
+      .post("/api/access-requests")
+      .set(authHeader(requesterResponse.body.token))
+      .send({ requestedRole: "OPERATOR" });
+
+    const queueResponse = await request(app)
+      .get("/api/access-requests/queue?status=PENDING")
+      .set(authHeader(adminToken));
+
+    expect(queueResponse.status).toBe(200);
+    expect(queueResponse.body.assignmentSites.some((entry) => entry.id === site.response.body.id)).toBe(true);
+    expect(queueResponse.body.requests.length).toBeGreaterThanOrEqual(1);
+    expect(queueResponse.body.meta.autoAssignSitesWhenEmpty).toBe(false);
+  });
+
+  it("allows approving site-scoped roles with an empty site list", async () => {
     const { response: adminResponse } = await registerUser(app, { role: "ADMIN" });
     const adminToken = adminResponse.body.token;
     const site = await createSite(app, adminToken, { name: "East Plant" });
@@ -152,10 +173,10 @@ describeIfDb("access requests", () => {
 
     expect(approveResponse.status).toBe(200);
     const siteAccess = await prisma.siteAccess.findMany({ where: { userId: requesterId } });
-    expect(siteAccess.map((row) => row.siteId)).toEqual([site.response.body.id]);
+    expect(siteAccess).toHaveLength(0);
   });
 
-  it("auto-assigns all org sites when approving a site-scoped role with no site payload", async () => {
+  it("allows approving site-scoped roles with no site payload", async () => {
     const { response: adminResponse } = await registerUser(app, { role: "ADMIN" });
     const adminToken = adminResponse.body.token;
     const siteA = await createSite(app, adminToken, { name: "Central Plant" });
@@ -179,10 +200,7 @@ describeIfDb("access requests", () => {
 
     expect(approveResponse.status).toBe(200);
     const siteAccess = await prisma.siteAccess.findMany({ where: { userId: requesterId } });
-    expect(siteAccess).toHaveLength(2);
-    expect(siteAccess.map((row) => row.siteId).sort()).toEqual(
-      [siteA.response.body.id, siteB.response.body.id].sort(),
-    );
+    expect(siteAccess).toHaveLength(0);
   });
 
   it("blocks operators from reviewing requests", async () => {

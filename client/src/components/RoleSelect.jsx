@@ -1,7 +1,7 @@
 import { getRoleDescription, getRoleLabel } from "../lib/permissions.js";
 
 const selectClassName =
-  "mt-2 w-full rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-slate-100 outline-none ring-orange-500 focus:ring-2 disabled:bg-slate-700/50";
+  "mt-1.5 w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-stone-500 disabled:bg-stone-50";
 
 export default function RoleSelect({
   label,
@@ -25,7 +25,7 @@ export default function RoleSelect({
       onChange={onChange}
       disabled={disabled}
       required={required}
-      className={label ? selectClassName : selectClassName.replace("mt-2 ", "")}
+      className={label ? selectClassName : selectClassName.replace("mt-1.5 ", "")}
     >
       {roles.map((role) => (
         <option key={role} value={role}>
@@ -39,16 +39,16 @@ export default function RoleSelect({
     return (
       <div>
         {select}
-        {description ? <p className="mt-1 text-xs text-slate-400">{description}</p> : null}
+        {description ? <p className="mt-1 text-xs text-stone-500">{description}</p> : null}
       </div>
     );
   }
 
   return (
-    <label className="block text-sm font-medium text-slate-200" htmlFor={fieldId}>
+    <label className="block text-sm font-medium text-stone-700" htmlFor={fieldId}>
       {label}
       {select}
-      {description ? <p className="mt-2 text-xs text-slate-400">{description}</p> : null}
+      {description ? <p className="mt-1.5 text-xs text-stone-500">{description}</p> : null}
     </label>
   );
 }

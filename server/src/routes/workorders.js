@@ -29,7 +29,12 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
   try {
     const siteIds = await getAccessibleSiteIds(req.user);
     const orders = await prisma.workOrder.findMany({
-      where: buildSiteIdFilter(siteIds),
+      where: {
+        ...buildSiteIdFilter(siteIds),
+        // Greentag arrivals keep a work order for traceability, but they belong
+        // on the greentagging page, not in the maintenance job queue.
+        greenTagAssignment: { is: null },
+      },
       include: {
         asset: true,
         assignee: workOrderUserInclude,
@@ -37,6 +42,7 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
         site: true,
         notes: true,
         timeEntries: { include: { user: workOrderUserInclude } },
+        greenTagAssignment: { select: { id: true, title: true, status: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -61,6 +67,7 @@ router.get("/:id", ...workOrdersRead, async (req, res, next) => {
           include: { user: workOrderUserInclude },
           orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
         },
+        greenTagAssignment: { select: { id: true, title: true, status: true } },
       },
     });
     if (!order) return res.status(404).json({ error: "Work order not found" });

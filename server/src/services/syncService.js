@@ -1,5 +1,6 @@
 const prisma = require("../lib/prisma");
 const { getAccessibleSiteIds } = require("./siteAccessService");
+const { ensureGreentagWorkOrder } = require("./greentagWorkOrder");
 
 const NO_ACCESS = "__no_site_access__";
 const FUTURE_SKEW_MS = 5 * 60 * 1000;
@@ -207,6 +208,10 @@ const SYNC_COLLECTIONS = [
       if (denied) return denied;
       const assigneeId =
         row.assigneeId && (await userExists(row.assigneeId)) ? row.assigneeId : null;
+      const workOrderId =
+        row.workOrderId && (await prisma.workOrder.findUnique({ where: { id: row.workOrderId }, select: { id: true } }))
+          ? row.workOrderId
+          : null;
       const updatedAt = normalizeUpdatedAt(row.updatedAt);
       const data = {
         title: row.title,
@@ -219,8 +224,13 @@ const SYNC_COLLECTIONS = [
         completedAt: row.completedAt ? new Date(row.completedAt) : null,
         createdAt: row.createdAt ? new Date(row.createdAt) : undefined,
         updatedAt,
+        ...(workOrderId ? { workOrderId } : {}),
       };
-      return lwwUpsert(prisma.greenTagAssignment, row.id, data, updatedAt);
+      const result = await lwwUpsert(prisma.greenTagAssignment, row.id, data, updatedAt);
+      if (result?.action === "created") {
+        await ensureGreentagWorkOrder({ assignmentId: row.id, requesterId: ctx.actorId });
+      }
+      return result;
     },
   },
   {

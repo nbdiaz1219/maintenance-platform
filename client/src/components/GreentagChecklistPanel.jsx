@@ -4,9 +4,9 @@ import { api, getErrorMessage } from "../api/client.js";
 import FormField from "./FormField.jsx";
 
 /**
- * Overall greentagging checklist with photo attachments.
- * Used on the board (selected assignment) and the detail page.
- */
+  * Overall greentagging checklist with photo attachments.
+  * Used on the board (selected assignment) and the detail page.
+  */
 export default function GreentagChecklistPanel({
   assignment,
   writable,
@@ -51,11 +51,11 @@ export default function GreentagChecklistPanel({
     return (
       <section
         id="overall-checklist"
-        className="scroll-mt-6 rounded-3xl border-2 border-dashed border-orange-500/40 bg-orange-950/20 p-8 text-center"
+        className="scroll-mt-6 rounded-md border border-dashed border-stone-300 bg-white p-8 text-center"
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/90">Overall checklist</p>
-        <h3 className="mt-2 text-xl font-bold text-slate-50">Select a greentagging job</h3>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="kicker">Overall checklist</p>
+        <h3 className="mt-2 text-lg font-semibold">Select a greentagging job</h3>
+        <p className="mt-2 text-sm text-stone-500">
           Click any card on the board above. Its checklist and photo uploads will show here.
         </p>
       </section>
@@ -65,16 +65,16 @@ export default function GreentagChecklistPanel({
   return (
     <section
       id="overall-checklist"
-      className="scroll-mt-6 rounded-3xl border-2 border-orange-500/50 bg-gradient-to-b from-orange-950/50 to-slate-800/95 p-6 shadow-lg shadow-orange-950/25"
+      className="scroll-mt-6 flow-card p-6"
     >
       {showHeader ? (
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/90">
+            <p className="kicker">
               Overall checklist
             </p>
-            <h3 className="mt-1 text-2xl font-bold tracking-tight text-slate-50">{assignment.title}</h3>
-            <p className="mt-2 text-sm text-slate-300">
+            <h3 className="mt-1 text-xl font-semibold">{assignment.title}</h3>
+            <p className="mt-2 text-sm text-stone-600">
               {assignment.asset?.name || "Asset"}
               {assignment.asset?.site?.name ? ` · ${assignment.asset.site.name}` : ""}
               {" · "}
@@ -83,13 +83,13 @@ export default function GreentagChecklistPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {items.length ? (
-              <span className="rounded-full bg-orange-500/20 px-3 py-1 text-sm font-semibold text-orange-200">
+              <span className="rounded-md bg-stone-100 px-2 py-0.5 text-sm text-stone-700">
                 {doneCount}/{items.length} done
               </span>
             ) : null}
             <Link
               to={`/greentagging/${assignment.id}`}
-              className="rounded-xl border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200"
+              className="btn-secondary text-xs"
             >
               Full details
             </Link>
@@ -124,20 +124,20 @@ export default function GreentagChecklistPanel({
           <button
             type="submit"
             disabled={busy}
-            className="rounded-xl border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200 disabled:opacity-60"
+            className="btn-secondary text-xs"
           >
             Save notes
           </button>
         </form>
       ) : assignment.instructions ? (
-        <pre className="mb-4 whitespace-pre-wrap rounded-2xl border border-slate-700 bg-slate-900/70 p-4 text-sm leading-relaxed text-slate-100">
+        <pre className="mb-4 whitespace-pre-wrap rounded-md border border-stone-200 bg-stone-50 p-4 text-sm leading-relaxed text-stone-800">
           {assignment.instructions}
         </pre>
       ) : null}
 
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-orange-400/40 bg-slate-950/40 px-4 py-8 text-center">
-          <p className="text-sm text-slate-300">No checklist items yet.</p>
+        <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 px-4 py-8 text-center">
+          <p className="text-sm text-stone-600">No checklist items yet.</p>
           {writable ? (
             <button
               type="button"
@@ -148,7 +148,7 @@ export default function GreentagChecklistPanel({
                   return response.data;
                 }, "Unable to add starter checklist")
               }
-              className="mt-3 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="mt-3 btn-primary"
             >
               Add starter checklist
             </button>
@@ -163,14 +163,14 @@ export default function GreentagChecklistPanel({
               <li
                 key={item.id}
                 className={[
-                  "rounded-2xl border px-3 py-3",
-                  done ? "border-orange-500/30 bg-orange-950/20" : "border-slate-600 bg-slate-950/50",
+                  "rounded-md border px-3 py-3",
+                  done ? "border-stone-200 bg-stone-50" : "border-stone-200 bg-white",
                 ].join(" ")}
               >
                 <div className="flex items-start gap-3">
                   <input
                     type="checkbox"
-                    className="mt-1 h-4 w-4 rounded border-slate-500"
+                    className="mt-1 h-4 w-4 rounded border-stone-300"
                     checked={done}
                     disabled={!writable || busy}
                     onChange={(event) =>
@@ -212,7 +212,7 @@ export default function GreentagChecklistPanel({
                         <button
                           type="submit"
                           disabled={busy}
-                          className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                          className="btn-primary text-xs"
                         >
                           Save
                         </button>
@@ -223,7 +223,7 @@ export default function GreentagChecklistPanel({
                             setEditingId("");
                             setEditLabel("");
                           }}
-                          className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-300"
+                          className="btn-secondary text-xs"
                         >
                           Cancel
                         </button>
@@ -233,8 +233,8 @@ export default function GreentagChecklistPanel({
                         <p
                           className={
                             done
-                              ? "text-sm text-slate-400 line-through"
-                              : "text-sm font-medium text-slate-100"
+                              ? "text-sm text-stone-500 line-through"
+                              : "text-sm font-medium text-stone-900"
                           }
                         >
                           {item.label}
@@ -247,7 +247,7 @@ export default function GreentagChecklistPanel({
                               setEditingId(item.id);
                               setEditLabel(item.label);
                             }}
-                            className="text-xs font-medium text-orange-300 hover:underline disabled:opacity-60"
+                            className="flow-link text-xs"
                           >
                             Edit text
                           </button>
@@ -255,18 +255,18 @@ export default function GreentagChecklistPanel({
                       </div>
                     )}
                     {done && item.completedBy ? (
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-stone-400">
                         Checked by {item.completedBy.name || item.completedBy.email}
                       </p>
                     ) : null}
 
-                    <div className="mt-3 rounded-xl border border-dashed border-slate-600 bg-slate-950/40 p-3">
+                    <div className="mt-3 rounded-md border border-dashed border-stone-300 bg-stone-50 p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        <p className="text-xs font-medium text-stone-500">
                           Photos {photos.length ? `(${photos.length})` : ""}
                         </p>
                         {writable ? (
-                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-400">
+                          <label className="btn-primary text-xs cursor-pointer">
                             <input
                               type="file"
                               accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic"
@@ -300,7 +300,7 @@ export default function GreentagChecklistPanel({
                                 <img
                                   src={photo.url}
                                   alt={photo.originalName || "Checklist photo"}
-                                  className="h-24 w-24 rounded-xl border border-slate-600 object-cover"
+                                  className="h-24 w-24 rounded-md border border-stone-200 object-cover"
                                 />
                               </a>
                               {writable ? (
@@ -316,7 +316,7 @@ export default function GreentagChecklistPanel({
                                       return response.data;
                                     }, "Unable to remove photo");
                                   }}
-                                  className="absolute -right-1 -top-1 rounded-full bg-slate-950 px-1.5 text-xs text-rose-300 ring-1 ring-rose-400/40"
+                                  className="absolute -right-1 -top-1 rounded-md bg-white px-1.5 text-xs text-red-700 ring-1 ring-stone-200"
                                   aria-label="Remove photo"
                                 >
                                   ×
@@ -326,7 +326,7 @@ export default function GreentagChecklistPanel({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-stone-400">
                           {writable
                             ? "No photos yet — tap + Add photo to attach evidence for this step."
                             : "No photos attached to this step."}
@@ -347,7 +347,7 @@ export default function GreentagChecklistPanel({
                           return response.data;
                         }, "Unable to remove checklist item");
                       }}
-                      className="text-xs text-rose-300 hover:underline disabled:opacity-60"
+                      className="text-xs text-red-700 hover:underline disabled:opacity-50"
                     >
                       Remove
                     </button>
@@ -361,7 +361,7 @@ export default function GreentagChecklistPanel({
 
       {writable ? (
         <form
-          className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-700 pt-4"
+          className="mt-4 flex flex-wrap items-end gap-3 border-t border-stone-200 pt-4"
           onSubmit={(event) => {
             event.preventDefault();
             const label = newLabel.trim();
@@ -386,7 +386,7 @@ export default function GreentagChecklistPanel({
           <button
             type="submit"
             disabled={busy}
-            className="rounded-xl border border-orange-400/40 px-4 py-2 text-sm font-semibold text-orange-300 disabled:opacity-60"
+            className="btn-secondary"
           >
             Add item
           </button>

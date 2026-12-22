@@ -23,17 +23,22 @@ async function nextCodeForPrefix(tx, prefix) {
   return `${prefix}${String(nextNumber).padStart(5, "0")}`;
 }
 
-async function createWorkOrderWithCode(data) {
+async function insertWorkOrderWithCode(tx, data) {
   const year = new Date().getFullYear();
   const prefix = `WO-${year}-`;
+  const code = await nextCodeForPrefix(tx, prefix);
+  return tx.workOrder.create({ data: { ...data, code } });
+}
+
+async function createWorkOrderWithCode(data, db = prisma) {
+  if (db !== prisma) {
+    return insertWorkOrderWithCode(db, data);
+  }
 
   let lastError;
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
-      return await prisma.$transaction(async (tx) => {
-        const code = await nextCodeForPrefix(tx, prefix);
-        return tx.workOrder.create({ data: { ...data, code } });
-      });
+      return await prisma.$transaction((tx) => insertWorkOrderWithCode(tx, data));
     } catch (error) {
       lastError = error;
       if (error.code === "P2002" && attempt < MAX_RETRIES - 1) {

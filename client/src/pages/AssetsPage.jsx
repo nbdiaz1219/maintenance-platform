@@ -83,11 +83,11 @@ export default function AssetsPage() {
         description="Track equipment status and linked maintenance work."
         action={
           !isAuthenticated ? (
-            <Link to="/login" className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">
+            <Link to="/login" className="btn-primary">
               Sign in to create
             </Link>
           ) : !can("assets:write") ? (
-            <span className="text-sm text-slate-400">Ops Lead or Operator access required to create</span>
+            <span className="text-sm text-stone-500">Ops Lead or Operator access required to create</span>
           ) : null
         }
       />
@@ -95,7 +95,7 @@ export default function AssetsPage() {
       <ErrorBanner message={error} />
 
       {isAuthenticated && can("assets:write") ? (
-        <form className="mb-6 grid gap-4 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm md:grid-cols-2" onSubmit={handleCreate}>
+        <form className="mb-6 grid gap-4 flow-card p-6 md:grid-cols-2" onSubmit={handleCreate}>
           <FormField
             label="Site"
             name="siteId"
@@ -131,7 +131,7 @@ export default function AssetsPage() {
             <button
               type="submit"
               disabled={submitting || sites.length === 0}
-              className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="btn-primary"
             >
               {submitting ? "Creating..." : "Create asset"}
             </button>

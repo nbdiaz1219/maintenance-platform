@@ -22,6 +22,7 @@ const {
   applyStatusCompletedAt,
   missingStandardCases,
 } = require("../services/greenTagDefaults");
+const { createGreentagWorkOrder } = require("../services/greentagWorkOrder");
 const { handleMulterUpload, publicUrlFor, deleteUploadedFile } = require("../lib/uploads");
 
 const router = express.Router();
@@ -37,6 +38,7 @@ const assignmentInclude = {
     },
   },
   assignee: { select: { id: true, name: true, email: true, role: true } },
+  workOrder: { select: { id: true, code: true, title: true, status: true } },
   cases: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
   checklistItems: {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -131,29 +133,77 @@ router.post("/", ...greentaggingWrite, validate(createGreenTagAssignmentSchema),
       sortOrder: item.sortOrder,
     }));
     const status = req.validated.status || "OPEN";
+    const assigneeId = req.validated.assigneeId || null;
 
-    const assignment = await prisma.greenTagAssignment.create({
-      data: {
-        title: req.validated.title,
-        summary: req.validated.summary || null,
-        instructions: req.validated.instructions || null,
-        assetId: req.validated.assetId,
-        assigneeId: req.validated.assigneeId || null,
-        status,
-        dueAt: req.validated.dueAt || null,
-        completedAt: status === "COMPLETED" ? new Date() : null,
-        cases: { create: cases },
-        checklistItems: { create: checklistItems },
-      },
-      include: assignmentInclude,
-    });
+    let assignment;
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        assignment = await prisma.$transaction(async (tx) => {
+          const workOrder = await createGreentagWorkOrder(
+            {
+              title: req.validated.title,
+              summary: req.validated.summary,
+              instructions: req.validated.instructions,
+              asset,
+              assigneeId,
+              requesterId: req.user.id,
+            },
+            tx,
+          );
+
+          return tx.greenTagAssignment.create({
+            data: {
+              title: req.validated.title,
+              summary: req.validated.summary || null,
+              instructions: req.validated.instructions || null,
+              assetId: req.validated.assetId,
+              assigneeId,
+              status,
+              dueAt: req.validated.dueAt || null,
+              completedAt: status === "COMPLETED" ? new Date() : null,
+              workOrderId: workOrder.id,
+              cases: { create: cases },
+              checklistItems: { create: checklistItems },
+            },
+            include: assignmentInclude,
+          });
+        });
+        break;
+      } catch (error) {
+        lastError = error;
+        if (error.code === "P2002" && attempt < 2) continue;
+        throw error;
+      }
+    }
+    if (!assignment) throw lastError;
 
     await recordAudit({
       action: "greentagging.created",
       entityType: "greentagging",
       entityId: assignment.id,
       actorId: req.user.id,
-      metadata: { assetId: assignment.assetId, title: assignment.title, caseCount: cases.length },
+      metadata: {
+        assetId: assignment.assetId,
+        title: assignment.title,
+        caseCount: cases.length,
+        workOrderId: assignment.workOrderId,
+        workOrderCode: assignment.workOrder?.code || null,
+      },
+    });
+
+    await recordAudit({
+      action: "workorder.created",
+      entityType: "workorder",
+      entityId: assignment.workOrderId,
+      actorId: req.user.id,
+      metadata: {
+        code: assignment.workOrder?.code || null,
+        siteId: asset.siteId,
+        assigneeId,
+        greentagAssignmentId: assignment.id,
+        source: "field_return",
+      },
     });
 
     res.status(201).json(assignment);

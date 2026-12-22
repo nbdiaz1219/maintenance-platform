@@ -1,0 +1,16 @@
+.git
+node_modules
+**/node_modules
+server/.env
+server/.env.test
+server/.env.*
+backups
+apps
+*.log
+.emat-app.pid
+.emat-app.log
+.run
+server/coverage
+server/uploads
+server/public
+.cursor

@@ -242,7 +242,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: APP_NAME,
-    backgroundColor: "#020617",
+    backgroundColor: "#f4f4f1",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -442,7 +442,7 @@ function promptCredentials() {
       parent: mainWindow || undefined,
       modal: Boolean(mainWindow),
       resizable: false,
-      backgroundColor: "#020617",
+      backgroundColor: "#f4f4f1",
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -457,11 +457,11 @@ function promptCredentials() {
     });
 
     const html = `<!doctype html><html><head><meta charset="UTF-8" /><style>
-      body{font-family:system-ui;background:#020617;color:#f8fafc;padding:24px}
-      label{display:block;margin:12px 0 6px;font-size:13px}
-      input{width:100%;padding:10px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff}
-      button{margin-top:18px;width:100%;padding:10px;border:0;border-radius:10px;background:#f97316;color:#fff;font-weight:700}
-      p{color:#94a3b8;font-size:13px;line-height:1.4}
+      body{font-family:Inter,Segoe UI,system-ui,sans-serif;background:#f4f4f1;color:#1c1917;padding:24px}
+      label{display:block;margin:12px 0 6px;font-size:13px;font-weight:500}
+      input{width:100%;padding:8px 10px;border-radius:6px;border:1px solid #d6d3d1;background:#fff;color:#1c1917}
+      button{margin-top:18px;width:100%;padding:10px;border:0;border-radius:6px;background:#1c1917;color:#fff;font-weight:500}
+      p{color:#78716c;font-size:13px;line-height:1.4}
     </style></head><body>
       <p>Sign in with the <strong>same email/password</strong> on local and team.</p>
       <label>Email</label><input id="email" type="email" />

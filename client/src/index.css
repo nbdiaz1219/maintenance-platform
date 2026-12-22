@@ -1,54 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --ease-flow: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 :root {
-  color: #e2e8f0;
-  background: #020617;
+  color: #1c1917;
+  background: #f4f4f1;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #020617;
-  color: #e2e8f0;
+  background: #f4f4f1;
+  color: #1c1917;
 }
 
 button,
@@ -59,87 +33,113 @@ textarea {
 }
 
 @layer components {
-  .flow-page {
-    animation: fade-up 0.45s var(--ease-flow) both;
-  }
-
-  .flow-card {
-    border-radius: 1.5rem;
-    border: 1px solid rgb(51 65 85 / 0.95);
-    background: rgb(15 23 42 / 0.92);
-    box-shadow: 0 8px 32px rgb(2 6 23 / 0.45);
-    backdrop-filter: blur(8px);
-    transition:
-      box-shadow 0.35s var(--ease-flow),
-      transform 0.35s var(--ease-flow),
-      border-color 0.35s var(--ease-flow);
-  }
-
-  .flow-card:hover {
-    border-color: rgb(71 85 105);
-    box-shadow: 0 14px 40px rgb(2 6 23 / 0.55);
-  }
-
+  .flow-card,
+  .flow-panel,
   .flow-metric {
-    border-radius: 1.25rem;
-    border: 1px solid rgb(51 65 85 / 0.95);
-    background: linear-gradient(145deg, rgb(30 41 59 / 0.98), rgb(15 23 42 / 0.95));
-    box-shadow: 0 4px 24px rgb(2 6 23 / 0.4);
-    transition:
-      transform 0.35s var(--ease-flow),
-      box-shadow 0.35s var(--ease-flow);
-  }
-
-  .flow-metric:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 32px rgb(249 115 22 / 0.18);
-  }
-
-  .flow-panel {
-    border-radius: 1.75rem;
-    border: 1px solid rgb(51 65 85 / 0.95);
-    background: rgb(15 23 42 / 0.9);
-    box-shadow: 0 8px 30px rgb(2 6 23 / 0.4);
-    backdrop-filter: blur(6px);
+    border-radius: 0.375rem;
+    border: 1px solid #e7e5e4;
+    background: #fff;
   }
 
   .flow-input {
-    margin-top: 0.5rem;
+    margin-top: 0.375rem;
     width: 100%;
-    border-radius: 0.875rem;
-    border: 1px solid rgb(71 85 105);
-    background: rgb(30 41 59 / 0.95);
-    color: rgb(226 232 240);
-    padding: 0.625rem 0.875rem;
+    border-radius: 0.375rem;
+    border: 1px solid #d6d3d1;
+    background: #fff;
+    color: #1c1917;
+    padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
     outline: none;
-    transition:
-      border-color 0.25s var(--ease-flow),
-      box-shadow 0.25s var(--ease-flow),
-      background-color 0.25s var(--ease-flow);
   }
 
   .flow-input::placeholder {
-    color: rgb(148 163 184);
+    color: #a8a29e;
   }
 
   .flow-input:focus {
-    border-color: rgb(251 146 60);
-    background: rgb(15 23 42);
-    box-shadow: 0 0 0 3px rgb(249 115 22 / 0.2);
+    border-color: #78716c;
   }
 
   .flow-input:disabled {
-    background: rgb(51 65 85 / 0.55);
-    color: rgb(148 163 184);
+    background: #f5f5f4;
+    color: #78716c;
   }
 
-  .flow-orb {
-    pointer-events: none;
-    position: absolute;
-    border-radius: 9999px;
-    filter: blur(64px);
-    animation: float 12s ease-in-out infinite;
-    opacity: 0.55;
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 0.375rem;
+    background: #1c1917;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .btn-primary:hover {
+    background: #292524;
+  }
+
+  .btn-primary:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  a.btn-primary,
+  a.btn-secondary {
+    text-decoration: none;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.375rem;
+    border: 1px solid #d6d3d1;
+    background: #fff;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #1c1917;
+    cursor: pointer;
+  }
+
+  .btn-secondary:hover {
+    background: #fafaf9;
+  }
+
+  .btn-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .flow-link {
+    color: #1c1917;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .flow-link:hover {
+    text-decoration: underline;
+  }
+
+  .notice {
+    border-radius: 0.375rem;
+    border: 1px solid #e7e5e4;
+    background: #fafaf9;
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    color: #44403c;
+  }
+
+  .kicker {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #78716c;
   }
 }

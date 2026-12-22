@@ -20,12 +20,14 @@ export default function SiteDetailPage() {
   async function loadSite() {
     setLoading(true);
     setError("");
+    setSite(null);
     try {
       const response = await api.get(`/api/sites/${id}`);
       setSite(response.data);
       setForm({ name: response.data.name, address: response.data.address || "" });
     } catch (err) {
       setError(getErrorMessage(err, "Unable to load site"));
+      setSite(null);
     } finally {
       setLoading(false);
     }
@@ -79,12 +81,12 @@ export default function SiteDetailPage() {
             {isAuthenticated && can("workorders:create") ? (
               <Link
                 to={`/workorders?siteId=${site.id}`}
-                className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white"
+                className="btn-primary"
               >
                 Create work order
               </Link>
             ) : null}
-            <Link to="/sites" className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium">
+            <Link to="/sites" className="btn-secondary">
               Back to sites
             </Link>
           </div>
@@ -94,22 +96,22 @@ export default function SiteDetailPage() {
       <ErrorBanner message={error} />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
+        <section className="flow-card p-6">
           <h3 className="text-lg font-semibold">Linked records</h3>
           <dl className="mt-4 space-y-3 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-400">Assets</dt>
+              <dt className="text-stone-500">Assets</dt>
               <dd className="font-medium">{site.assets?.length || 0}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-400">Work orders</dt>
+              <dt className="text-stone-500">Work orders</dt>
               <dd className="font-medium">{site.workOrders?.length || 0}</dd>
             </div>
           </dl>
         </section>
 
         {isAuthenticated && can("sites:write") ? (
-          <form className="space-y-4 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm" onSubmit={handleSave}>
+          <form className="space-y-4 flow-card p-6" onSubmit={handleSave}>
             <h3 className="text-lg font-semibold">Edit site</h3>
             <FormField label="Site name" name="name" value={form.name} onChange={updateField} required />
             <FormField label="Address" name="address" value={form.address} onChange={updateField} />
@@ -117,7 +119,7 @@ export default function SiteDetailPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className="btn-primary"
               >
                 Save changes
               </button>
@@ -126,7 +128,7 @@ export default function SiteDetailPage() {
                   type="button"
                   disabled={submitting}
                   onClick={handleDelete}
-                  className="rounded-xl border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700"
+                  className="rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-red-700"
                 >
                   Delete site
                 </button>
@@ -134,14 +136,14 @@ export default function SiteDetailPage() {
             </div>
           </form>
         ) : (
-          <section className="rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
-            <p className="text-sm text-slate-400">
+          <section className="flow-card p-6">
+            <p className="text-sm text-stone-500">
               {!isAuthenticated
                 ? "Sign in to edit or delete this site."
                 : "Ops Lead or Operator access is required to edit sites."}
             </p>
             {!isAuthenticated ? (
-              <Link to="/login" className="mt-4 inline-flex rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">
+              <Link to="/login" className="mt-4 inline-flex btn-primary">
                 Sign in
               </Link>
             ) : null}
@@ -149,20 +151,20 @@ export default function SiteDetailPage() {
         )}
       </div>
 
-      <section className="mt-6 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm">
+      <section className="mt-6 flow-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-semibold">Work orders</h3>
           {isAuthenticated && can("workorders:create") ? (
             <Link
               to={`/workorders?siteId=${site.id}`}
-              className="rounded-xl border border-slate-600 px-4 py-2 text-sm font-medium text-slate-200"
+              className="btn-secondary"
             >
               New work order
             </Link>
           ) : null}
         </div>
         {!site.workOrders?.length ? (
-          <p className="mt-4 text-sm text-slate-400">No work orders for this site yet.</p>
+          <p className="mt-4 text-sm text-stone-500">No work orders for this site yet.</p>
         ) : (
           <div className="mt-4 grid gap-3">
             {[...(site.workOrders || [])]

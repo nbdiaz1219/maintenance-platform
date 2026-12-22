@@ -102,7 +102,7 @@ export default function AccessRequestPage() {
       {!hasPending ? (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-3xl border border-slate-600 bg-slate-800/90 p-6 shadow-sm"
+          className="space-y-4 flow-card p-6"
         >
           <RoleSelect
             label="Requested role"
@@ -113,7 +113,7 @@ export default function AccessRequestPage() {
             required
           />
 
-          <label className="block text-sm font-medium text-slate-200">
+          <label className="block text-sm font-medium text-stone-700">
             Reason
             <textarea
               name="reason"
@@ -121,20 +121,20 @@ export default function AccessRequestPage() {
               onChange={updateField}
               rows={4}
               placeholder="Explain why you need this access"
-              className="mt-2 w-full rounded-xl border border-slate-600 px-3 py-2"
+              className="mt-2 w-full rounded-md border border-stone-300 bg-white px-3 py-2"
             />
           </label>
 
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="btn-primary"
           >
             {submitting ? "Submitting..." : "Submit request"}
           </button>
         </form>
       ) : (
-        <div className="rounded-3xl border border-amber-800/80 bg-amber-950/50 p-4 text-sm text-amber-100">
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           You already have a pending request. Cancel it below to submit a new one.
         </div>
       )}
@@ -142,9 +142,9 @@ export default function AccessRequestPage() {
       {loading ? <LoadingState label="Loading your requests..." /> : null}
 
       {!loading ? (
-        <div className="overflow-hidden rounded-3xl border border-slate-600 bg-slate-800/90 shadow-sm">
+        <div className="flow-card overflow-hidden">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-700/70 text-xs uppercase tracking-wide text-slate-400">
+            <thead className="bg-stone-50 text-xs font-medium text-stone-500">
               <tr>
                 <th className="px-4 py-3">Submitted</th>
                 <th className="px-4 py-3">Role</th>
@@ -157,25 +157,25 @@ export default function AccessRequestPage() {
             <tbody>
               {requests.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
                     No access requests yet.
                   </td>
                 </tr>
               ) : (
                 requests.map((entry) => (
-                  <tr key={entry.id} className="border-t border-slate-700 align-top">
-                    <td className="px-4 py-3 text-slate-300">
+                  <tr key={entry.id} className="border-t border-stone-200 align-top">
+                    <td className="px-4 py-3 text-stone-600">
                       {new Date(entry.createdAt).toLocaleString()}
                     </td>
                     <td className="px-4 py-3 font-medium">{getRoleLabel(entry.requestedRole)}</td>
                     <td className="px-4 py-3">
                       <StatusBadge value={entry.status} />
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{entry.reason || "—"}</td>
-                    <td className="px-4 py-3 text-slate-300">
+                    <td className="px-4 py-3 text-stone-600">{entry.reason || "—"}</td>
+                    <td className="px-4 py-3 text-stone-600">
                       {entry.reviewNote || "—"}
                       {entry.reviewer ? (
-                        <span className="mt-1 block text-xs text-slate-400">
+                        <span className="mt-1 block text-xs text-stone-500">
                           by {entry.reviewer.name || entry.reviewer.email}
                         </span>
                       ) : null}
@@ -186,7 +186,7 @@ export default function AccessRequestPage() {
                           type="button"
                           onClick={() => handleCancel(entry.id)}
                           disabled={cancellingId === entry.id}
-                          className="rounded-xl border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200"
+                          className="btn-secondary text-xs"
                         >
                           Cancel
                         </button>
