@@ -4,7 +4,7 @@ export default function CaseAGuide({ items = [], onToggle, disabled = false }) {
   const byLabel = new Map(items.map((item) => [item.label, item]));
 
   return (
-    <ol className="space-y-4">
+    <ol className="list-none space-y-4 p-0">
       {CASE_A_STEPS.map((step) => (
         <li key={step.n} className="overflow-hidden rounded-md border border-stone-200 bg-white">
           <div className="grid lg:grid-cols-[minmax(280px,460px)_minmax(0,1fr)]">

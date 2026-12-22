@@ -922,22 +922,19 @@ export default function GreentaggingDetailPage() {
                     <StatusBadge value={activeCase.status} />
                   </div>
                   {isCaseA(activeCase.title) ? (
-                    <div>
+                    <p className="text-sm text-stone-600">
+                      The Case A photo and checks for each step are in the checklist above
                       {assignment.workOrder ? (
-                        <p className="mb-3 text-sm text-stone-600">
-                          These checks are the work order{" "}
+                        <>
+                          {" "}
+                          and on work order{" "}
                           <Link className="font-semibold text-[#032d60] hover:underline" to={`/workorders/${assignment.workOrder.id}`}>
                             {assignment.workOrder.code}
                           </Link>
-                          .
-                        </p>
+                        </>
                       ) : null}
-                      <CaseAGuide
-                        items={checklistItems}
-                        disabled={!writable || submitting}
-                        onToggle={toggleCaseACheck}
-                      />
-                    </div>
+                      .
+                    </p>
                   ) : activeCase.directions ? (
                     <pre className="whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
                       {activeCase.directions}
