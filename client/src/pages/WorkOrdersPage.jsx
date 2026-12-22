@@ -204,6 +204,11 @@ export default function WorkOrdersPage() {
                 order.assignee
                   ? `Assigned: ${order.assignee.name || order.assignee.email}`
                   : "Unassigned",
+                order.status === "COMPLETED" && order.completedAt
+                  ? `Completed ${new Date(order.completedAt).toLocaleString()}${
+                      order.completedBy ? ` by ${order.completedBy.name || order.completedBy.email}` : ""
+                    }`
+                  : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}

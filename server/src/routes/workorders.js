@@ -10,10 +10,43 @@ const { recordAudit } = require("../services/auditService");
 const { getAccessibleSiteIds, buildSiteIdFilter, assertSiteAccess } = require("../services/siteAccessService");
 const { hasPermission } = require("../lib/permissions");
 const { USER_PUBLIC_SELECT } = require("../lib/userSelect");
+const { isCaseATitle } = require("../services/greenTagDefaults");
 
 const router = express.Router();
 
 const workOrderUserInclude = { select: USER_PUBLIC_SELECT };
+
+const workOrderDetailInclude = {
+  asset: true,
+  assignee: workOrderUserInclude,
+  requester: workOrderUserInclude,
+  completedBy: workOrderUserInclude,
+  site: true,
+  notes: true,
+  timeEntries: {
+    include: { user: workOrderUserInclude },
+    orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
+  },
+  greenTagAssignment: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      checklistItems: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, label: true, sortOrder: true, completedAt: true },
+      },
+    },
+  },
+};
+
+async function findVisibleWorkOrder(user, id) {
+  const siteIds = await getAccessibleSiteIds(user);
+  return prisma.workOrder.findFirst({
+    where: { id, ...buildSiteIdFilter(siteIds) },
+    include: workOrderDetailInclude,
+  });
+}
 
 async function assertActiveAssignee(assigneeId) {
   if (!assigneeId) return;
@@ -34,6 +67,7 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
         asset: true,
         assignee: workOrderUserInclude,
         requester: workOrderUserInclude,
+        completedBy: workOrderUserInclude,
         site: true,
         notes: true,
         timeEntries: { include: { user: workOrderUserInclude } },
@@ -48,32 +82,7 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
 
 router.get("/:id", ...workOrdersRead, async (req, res, next) => {
   try {
-    const siteIds = await getAccessibleSiteIds(req.user);
-    const order = await prisma.workOrder.findFirst({
-      where: { id: req.params.id, ...buildSiteIdFilter(siteIds) },
-      include: {
-        asset: true,
-        assignee: workOrderUserInclude,
-        requester: workOrderUserInclude,
-        site: true,
-        notes: true,
-        timeEntries: {
-          include: { user: workOrderUserInclude },
-          orderBy: [{ workDate: "desc" }, { createdAt: "desc" }],
-        },
-        greenTagAssignment: {
-          select: {
-            id: true,
-            title: true,
-            status: true,
-            checklistItems: {
-              orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-              select: { id: true, label: true, sortOrder: true, completedAt: true },
-            },
-          },
-        },
-      },
-    });
+    const order = await findVisibleWorkOrder(req.user, req.params.id);
     if (!order) return res.status(404).json({ error: "Work order not found" });
     res.json(order);
   } catch (error) {
@@ -114,6 +123,93 @@ router.post("/", ...workOrdersCreate, validate(createWorkOrderSchema), async (re
   }
 });
 
+router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
+  try {
+    const existing = await prisma.workOrder.findUnique({
+      where: { id: req.params.id },
+      include: {
+        greenTagAssignment: {
+          include: {
+            cases: true,
+            checklistItems: { select: { id: true, label: true, completedAt: true } },
+          },
+        },
+      },
+    });
+    if (!existing) return res.status(404).json({ error: "Work order not found" });
+    await assertSiteAccess(req.user, existing.siteId);
+
+    const greentag = Boolean(existing.greenTagAssignment);
+    const allowed =
+      canEditWorkOrder(req.user, existing) ||
+      (greentag && hasPermission(req.user.role, "greentagging:write"));
+    if (!allowed) {
+      return res.status(403).json({ error: "Forbidden", message: "You cannot complete this work order" });
+    }
+
+    if (existing.status === "COMPLETED") {
+      const order = await findVisibleWorkOrder(req.user, existing.id);
+      return res.json(order);
+    }
+
+    const steps = (existing.greenTagAssignment?.checklistItems || []).filter((item) =>
+      /^Step \d+ · /.test(item.label),
+    );
+    const openSteps = steps.filter((item) => !item.completedAt);
+    if (openSteps.length) {
+      return res.status(400).json({
+        error: `${openSteps.length} Case A checks are still open.`,
+      });
+    }
+
+    if (existing.status !== "COMPLETED") {
+      const now = new Date();
+      await prisma.workOrder.update({
+        where: { id: existing.id },
+        data: {
+          status: "COMPLETED",
+          completedAt: now,
+          completedById: req.user.id,
+          startedAt: existing.startedAt || now,
+        },
+      });
+      const caseIds = (existing.greenTagAssignment?.cases || [])
+        .filter((item) => isCaseATitle(item.title))
+        .map((item) => item.id);
+      if (caseIds.length) {
+        await prisma.greenTagCase.updateMany({
+          where: { id: { in: caseIds }, status: { not: "COMPLETED" } },
+          data: { status: "COMPLETED", completedAt: now },
+        });
+      }
+      await recordAudit({
+        action: "workorder.completed",
+        entityType: "workorder",
+        entityId: existing.id,
+        actorId: req.user.id,
+        metadata: {
+          code: existing.code,
+          assetId: existing.assetId,
+          assignmentId: existing.greenTagAssignment?.id || null,
+          checks: steps.length,
+          completedAt: now.toISOString(),
+        },
+      });
+    }
+
+    const order = await findVisibleWorkOrder(req.user, existing.id);
+    res.json(order);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
 router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async (req, res, next) => {
   try {
     const existing = await prisma.workOrder.findUnique({ where: { id: req.params.id } });
@@ -138,13 +234,17 @@ router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async
     }
 
     const data = applyStatusTimestamps(existing, filtered);
-    const workOrder = await prisma.workOrder.update({
+    if (data.status === "COMPLETED" && existing.status !== "COMPLETED" && !existing.completedById) {
+      data.completedById = req.user.id;
+    }
+    await prisma.workOrder.update({
       where: { id: req.params.id },
       data,
     });
+    const workOrder = await findVisibleWorkOrder(req.user, req.params.id);
 
     await recordAudit({
-      action: "workorder.updated",
+      action: data.status === "COMPLETED" && existing.status !== "COMPLETED" ? "workorder.completed" : "workorder.updated",
       entityType: "workorder",
       entityId: workOrder.id,
       actorId: req.user.id,

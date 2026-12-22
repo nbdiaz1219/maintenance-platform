@@ -41,7 +41,16 @@ const assignmentInclude = {
     },
   },
   assignee: { select: { id: true, name: true, email: true, role: true } },
-  workOrder: { select: { id: true, code: true, title: true, status: true } },
+  workOrder: {
+    select: {
+      id: true,
+      code: true,
+      title: true,
+      status: true,
+      completedAt: true,
+      completedBy: { select: { id: true, name: true, email: true } },
+    },
+  },
   cases: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
   checklistItems: {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

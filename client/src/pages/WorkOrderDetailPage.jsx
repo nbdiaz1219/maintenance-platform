@@ -57,6 +57,15 @@ export default function WorkOrderDetailPage() {
 
   const fieldAccess = getWorkOrderFieldAccess(user?.role);
   const editable = workOrder && user && canEditWorkOrder(user, workOrder);
+  const caseAItems = (workOrder?.greenTagAssignment?.checklistItems || []).filter((item) =>
+    /^Step \d+ · /.test(item.label),
+  );
+  const openChecks = caseAItems.filter((item) => !item.completedAt).length;
+  const canComplete =
+    workOrder &&
+    workOrder.status !== "COMPLETED" &&
+    workOrder.status !== "CANCELLED" &&
+    ((workOrder.greenTagAssignment && can("greentagging:write")) || editable);
   const canLogTime =
     workOrder &&
     user &&
@@ -111,6 +120,21 @@ export default function WorkOrderDetailPage() {
     loadWorkOrder();
   }, [id, user?.role]);
 
+  async function completeWorkOrder() {
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api.post(`/api/workorders/${id}/complete`);
+      setWorkOrder(response.data);
+      setTimeEntries(response.data.timeEntries || []);
+      setForm((current) => ({ ...current, status: response.data.status }));
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to complete work order"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const siteAssets = assets.filter((asset) => asset.siteId === form.siteId);
 
   function updateField(event) {
@@ -143,6 +167,7 @@ export default function WorkOrderDetailPage() {
     try {
       const response = await api.patch(`/api/workorders/${id}`, buildPayload());
       setWorkOrder(response.data);
+      setTimeEntries(response.data.timeEntries || []);
     } catch (err) {
       setError(getErrorMessage(err, "Unable to update work order"));
     } finally {
@@ -231,6 +256,35 @@ export default function WorkOrderDetailPage() {
 
       <ErrorBanner message={error} />
 
+      {workOrder.status === "COMPLETED" || canComplete ? (
+        <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
+          {workOrder.status === "COMPLETED" ? (
+            <p className="text-sm font-medium text-stone-900">
+              Completed {formatDate(workOrder.completedAt)}
+              {workOrder.completedBy
+                ? ` by ${workOrder.completedBy.name || workOrder.completedBy.email}`
+                : ""}
+              .
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-stone-600">
+                Completing records your name and the time on this work order.
+                {openChecks ? ` ${openChecks} Case A checks are still open.` : ""}
+              </p>
+              <button
+                type="button"
+                disabled={submitting || openChecks > 0}
+                onClick={completeWorkOrder}
+                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : openChecks ? `${openChecks} checks still open` : "Complete work order"}
+              </button>
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {workOrder.greenTagAssignment?.checklistItems?.some((item) => /^Step \d+ · /.test(item.label)) ? (
         <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -292,7 +346,15 @@ export default function WorkOrderDetailPage() {
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Completed</dt>
-              <dd className="font-medium">{formatDate(workOrder.completedAt)}</dd>
+              <dd className="font-medium">
+                {workOrder.completedAt
+                  ? `${formatDate(workOrder.completedAt)}${
+                      workOrder.completedBy
+                        ? ` by ${workOrder.completedBy.name || workOrder.completedBy.email}`
+                        : ""
+                    }`
+                  : "—"}
+              </dd>
             </div>
           </dl>
           {workOrder.description ? <p className="mt-4 whitespace-pre-line text-sm text-stone-600">{workOrder.description}</p> : null}

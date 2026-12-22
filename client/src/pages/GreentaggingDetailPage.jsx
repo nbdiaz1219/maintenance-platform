@@ -451,11 +451,43 @@ export default function GreentaggingDetailPage() {
               Check off each step. Case A keeps the reference photo with that step.
             </p>
           </div>
-          {overallItems.length ? (
-            <p className="rounded-full bg-[#0176d3]/20 px-3 py-1 text-sm font-semibold text-[#0b5cab]">
-              {checklistDone}/{overallItems.length} done
-            </p>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {overallItems.length ? (
+              <p className="rounded-full bg-[#0176d3]/20 px-3 py-1 text-sm font-semibold text-[#0b5cab]">
+                {checklistDone}/{overallItems.length} done
+              </p>
+            ) : null}
+            {assignment.workOrder?.status === "COMPLETED" ? (
+              <p className="text-sm font-medium text-stone-800">
+                Work order {assignment.workOrder.code} completed {formatDate(assignment.workOrder.completedAt)}
+                {assignment.workOrder.completedBy
+                  ? ` by ${assignment.workOrder.completedBy.name || assignment.workOrder.completedBy.email}`
+                  : ""}
+              </p>
+            ) : assignment.workOrder && writable ? (
+              <button
+                type="button"
+                disabled={submitting || checklistItems.some((item) => /^Step \d+ · /.test(item.label) && !item.completedAt)}
+                onClick={async () => {
+                  setSubmitting(true);
+                  setError("");
+                  try {
+                    await api.post(`/api/workorders/${assignment.workOrder.id}/complete`);
+                    await load();
+                  } catch (err) {
+                    setError(getErrorMessage(err, "Unable to complete work order"));
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {checklistItems.some((item) => /^Step \d+ · /.test(item.label) && !item.completedAt)
+                  ? "Finish the Case A checks to complete"
+                  : `Complete ${assignment.workOrder.code}`}
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {assignment.cases.some((item) => isCaseA(item.title)) ? (
