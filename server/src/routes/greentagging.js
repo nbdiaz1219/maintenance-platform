@@ -444,6 +444,73 @@ router.post("/:id/reopen", ...greentaggingWrite, async (req, res, next) => {
   }
 });
 
+router.post("/:id/return", ...greentaggingWrite, async (req, res, next) => {
+  try {
+    const existing = await getAssignmentForUser(req.params.id, req.user);
+    if (!existing) return res.status(404).json({ error: "Greentagging assignment not found" });
+    await assertSiteAccess(req.user, existing.asset.siteId);
+
+    const requestedAssetId = typeof req.body?.assetId === "string" ? req.body.assetId.trim() : "";
+    const assetId = requestedAssetId || existing.assetId;
+    const asset = await prisma.asset.findUnique({ where: { id: assetId } });
+    if (!asset) return res.status(400).json({ error: "Asset not found" });
+    await assertSiteAccess(req.user, asset.siteId);
+
+    if (assetId !== existing.assetId) {
+      await prisma.greenTagAssignment.update({
+        where: { id: existing.id },
+        data: { assetId },
+      });
+      if (existing.workOrderId) {
+        await prisma.workOrder.update({
+          where: { id: existing.workOrderId },
+          data: { assetId, siteId: asset.siteId },
+        });
+      }
+    }
+
+    if (!existing.workOrderId) {
+      const workOrder = await createGreentagWorkOrder({
+        title: existing.title,
+        summary: existing.summary,
+        asset,
+        assigneeId: existing.assigneeId,
+        requesterId: req.user.id,
+      });
+      await prisma.greenTagAssignment.updateMany({
+        where: { id: existing.id, workOrderId: null },
+        data: { workOrderId: workOrder.id },
+      });
+      await recordAudit({
+        action: "greentagging.returned",
+        entityType: "greentagging",
+        entityId: existing.id,
+        actorId: req.user.id,
+        metadata: { assetId, workOrderId: workOrder.id, code: workOrder.code },
+      });
+    } else if (assetId !== existing.assetId) {
+      await recordAudit({
+        action: "greentagging.returned",
+        entityType: "greentagging",
+        entityId: existing.id,
+        actorId: req.user.id,
+        metadata: { assetId, workOrderId: existing.workOrderId },
+      });
+    }
+
+    const assignment = await getAssignmentForUser(existing.id, req.user);
+    res.json(assignment);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
 router.delete("/:id", ...greentaggingDelete, async (req, res, next) => {
   try {
     const existing = await getAssignmentForUser(req.params.id, req.user);

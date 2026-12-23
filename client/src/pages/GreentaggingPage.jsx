@@ -13,9 +13,21 @@ import { getRoleLabel } from "../lib/permissions.js";
 import { statusLabel } from "../utils/labels.js";
 
 function greenTagStatusLabel(status) {
-  if (status === "OPEN") return "awaiting";
-  if (status === "COMPLETED") return "complete";
+  if (status === "OPEN") return "Awaiting";
+  if (status === "IN_PROGRESS") return "In progress";
+  if (status === "ON_HOLD") return "On hold";
+  if (status === "COMPLETED") return "Finished";
+  if (status === "CANCELLED") return "Cancelled";
   return statusLabel(status);
+}
+
+function jobOptionLabel(item) {
+  const unit = item.asset?.name || "No unit assigned";
+  const site = item.asset?.site?.name;
+  const status = greenTagStatusLabel(item.status);
+  const title = item.title && item.title !== unit ? item.title : "";
+  const place = site ? `${unit} at ${site}` : unit;
+  return [title, place, status].filter(Boolean).join(" · ");
 }
 
 const emptyForm = {
@@ -176,13 +188,15 @@ export default function GreentaggingPage() {
   const [showCancelled, setShowCancelled] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedId, setSelectedId] = useState("");
+  const [returnAssetId, setReturnAssetId] = useState("");
+  const [returnNotice, setReturnNotice] = useState("");
   const [boardFilter, setBoardFilter] = useState("all");
   const [mode, setMode] = useState("jobs"); // jobs | standalone
 
   const writable = can("greentagging:write");
   const canDelete = can("greentagging:delete");
 
-  async function load() {
+  async function load(preferId) {
     setLoading(true);
     setError("");
     try {
@@ -198,7 +212,8 @@ export default function GreentaggingPage() {
       if (assigneesRes) setAssignees(assigneesRes.data);
 
       setSelectedId((current) => {
-        if (current && list.some((item) => item.id === current)) return current;
+        const preferred = preferId || current;
+        if (preferred && list.some((item) => item.id === preferred)) return preferred;
         return list[0]?.id || "";
       });
     } catch (err) {
@@ -265,8 +280,55 @@ export default function GreentaggingPage() {
     [assignments, selectedId],
   );
 
+  useEffect(() => {
+    setReturnAssetId(selectedAssignment?.assetId || "");
+  }, [selectedAssignment?.id, selectedAssignment?.assetId]);
+
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  }
+
+  async function handleReturnedEquipment() {
+    if (!returnAssetId) {
+      setError("Choose the unit that came back.");
+      return;
+    }
+    const selected = assignments.find((item) => item.id === selectedId);
+    const startNew = !selected || selected.status === "COMPLETED" || selected.status === "CANCELLED";
+    setSubmitting(true);
+    setError("");
+    setReturnNotice("");
+    try {
+      let job;
+      if (startNew) {
+        const unit = assets.find((asset) => asset.id === returnAssetId);
+        const response = await api.post("/api/greentagging", {
+          title: `Returned ${unit?.name || "equipment"}`,
+          assetId: returnAssetId,
+          status: "OPEN",
+        });
+        job = response.data;
+        await load(job.id);
+      } else {
+        const response = await api.post(`/api/greentagging/${selected.id}/return`, {
+          assetId: returnAssetId,
+        });
+        job = response.data;
+        setAssignments((current) => current.map((item) => (item.id === job.id ? { ...item, ...job } : item)));
+        setSelectedId(job.id);
+      }
+      const unitName = job.asset?.name || "this unit";
+      const code = job.workOrder?.code;
+      setReturnNotice(
+        code
+          ? `Greentag work order ${code} is open for ${unitName}.`
+          : `Returned ${unitName}.`,
+      );
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to mark this equipment returned"));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleCreate(event) {
@@ -341,7 +403,7 @@ export default function GreentaggingPage() {
     <div>
       <PageHeader
         title="Greentagging"
-        description="Job-linked checklists for field arrivals, plus Green Tagging Procedures that are not tied to any asset or job."
+        description="Assign a unit to a job, then mark it returned to open the greentag work order."
         action={
           isAuthenticated && writable && mode === "jobs" ? (
             <button
@@ -389,26 +451,66 @@ export default function GreentaggingPage() {
       ) : (
         <>
       <div className="mb-6 rounded border-2 border-[#d8e6fe] bg-[#eef4ff] p-4 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
-        <FormField
-          label="Choose any job to edit (including completed)"
-          name="selectedJob"
-          as="select"
-          value={selectedId}
-          onChange={(event) => {
-            setSelectedId(event.target.value);
-          }}
-          options={[
-            { value: "", label: assignments.length ? "Select a greentagging job…" : "No jobs yet" },
-            ...sortedAssignments.map((item) => ({
-              value: item.id,
-              label: `${item.title} · ${item.asset?.name || "Asset"} · ${greenTagStatusLabel(item.status)}`,
-            })),
-          ]}
-        />
-        <p className="mt-2 text-xs text-stone-500">
-          Job checklists are linked to an asset arrival. For procedures with no job/asset, use the Green
-          Tagging Procedures tab.
+        <h3 className="text-lg font-semibold text-stone-900">Returned equipment</h3>
+        <p className="mt-1 text-sm text-stone-600">
+          Pick the job, assign the unit that came back, then start its greentag work order.
         </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <FormField
+            label="Job"
+            name="selectedJob"
+            as="select"
+            value={selectedId}
+            onChange={(event) => {
+              setSelectedId(event.target.value);
+              setReturnNotice("");
+            }}
+            options={[
+              { value: "", label: "New return" },
+              ...sortedAssignments.map((item) => ({
+                value: item.id,
+                label: jobOptionLabel(item),
+              })),
+            ]}
+          />
+          <FormField
+            label="Unit"
+            name="returnAssetId"
+            as="select"
+            value={returnAssetId}
+            onChange={(event) => {
+              setReturnAssetId(event.target.value);
+              setReturnNotice("");
+            }}
+            options={[
+              { value: "", label: assets.length ? "Choose a unit" : "No units yet" },
+              ...assets.map((asset) => ({
+                value: asset.id,
+                label: `${asset.name}${asset.site?.name ? ` · ${asset.site.name}` : ""}`,
+              })),
+            ]}
+          />
+        </div>
+        {writable ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={submitting || !returnAssetId}
+              onClick={handleReturnedEquipment}
+              className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {submitting ? "Starting..." : "Returned equipment"}
+            </button>
+            {returnNotice ? <p className="text-sm text-stone-700">{returnNotice}</p> : null}
+            {!returnNotice && selectedAssignment?.workOrder?.code ? (
+              <p className="text-sm text-stone-600">
+                {selectedAssignment.workOrder.status === "COMPLETED"
+                  ? `Work order ${selectedAssignment.workOrder.code} is finished. Returned equipment starts a new one.`
+                  : `Work order ${selectedAssignment.workOrder.code} is open for ${selectedAssignment.asset?.name || "this unit"}.`}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
