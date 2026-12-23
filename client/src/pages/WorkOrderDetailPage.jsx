@@ -25,6 +25,10 @@ const priorityOptions = [
   { value: "CRITICAL", label: "Critical" },
 ];
 
+function requiresQaSignOff(priority) {
+  return priority === "HIGH" || priority === "CRITICAL";
+}
+
 export default function WorkOrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -53,6 +57,8 @@ export default function WorkOrderDetailPage() {
     userId: "",
   });
   const [timeSubmitting, setTimeSubmitting] = useState(false);
+  const [operatorComment, setOperatorComment] = useState("");
+  const [qaNote, setQaNote] = useState("");
 
   const fieldAccess = getWorkOrderFieldAccess(user?.role);
   const editable = workOrder && user && canEditWorkOrder(user, workOrder);
@@ -104,6 +110,7 @@ export default function WorkOrderDetailPage() {
         assetId: orderResponse.data.assetId || "",
         assigneeId: orderResponse.data.assigneeId || "",
       });
+      setOperatorComment(orderResponse.data.operatorComment || "");
       setTimeForm((current) => ({
         ...current,
         workDate: current.workDate || todayInputDate(),
@@ -119,6 +126,49 @@ export default function WorkOrderDetailPage() {
   useEffect(() => {
     loadWorkOrder();
   }, [id, user?.role]);
+
+  useEffect(() => {
+    if (loading || !workOrder) return;
+    if (window.location.hash === "#qa") {
+      document.getElementById("qa")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [loading, workOrder?.id]);
+
+  async function submitOperatorComment() {
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api.post(`/api/workorders/${id}/qa`, {
+        operatorComment: operatorComment.trim(),
+      });
+      setWorkOrder(response.data);
+      setOperatorComment(response.data.operatorComment || "");
+      setTimeEntries(response.data.timeEntries || []);
+      setForm((current) => ({ ...current, status: response.data.status }));
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to save operator comments"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function signOffWorkOrder() {
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api.post(`/api/workorders/${id}/sign-off`, {
+        note: qaNote.trim() || undefined,
+      });
+      setWorkOrder(response.data);
+      setQaNote("");
+      setTimeEntries(response.data.timeEntries || []);
+      setForm((current) => ({ ...current, status: response.data.status }));
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to sign off"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function setWorkOrderClosed(closed) {
     setSubmitting(true);
@@ -238,6 +288,13 @@ export default function WorkOrderDetailPage() {
   if (loading) return <LoadingState />;
   if (!workOrder) return <ErrorBanner message={error || "Work order not found"} />;
 
+  const requiresQa = requiresQaSignOff(workOrder.priority);
+  const canSignOff = user?.role === "ADMIN" || user?.role === "OPS_LEAD";
+  const statusChoices =
+    requiresQa && !workOrder.qaSignedOffAt
+      ? statusOptions.filter((option) => option.value !== "COMPLETED")
+      : statusOptions;
+
   return (
     <div>
       <PageHeader
@@ -247,7 +304,7 @@ export default function WorkOrderDetailPage() {
           <div className="flex items-center gap-3">
             <StatusBadge value={workOrder.status} />
             <StatusBadge value={workOrder.priority} />
-            {canOpenClose && workOrder.status !== "COMPLETED" ? (
+            {canOpenClose && !requiresQa && workOrder.status !== "COMPLETED" ? (
               <button
                 type="button"
                 disabled={submitting}
@@ -276,7 +333,98 @@ export default function WorkOrderDetailPage() {
 
       <ErrorBanner message={error} />
 
-      {workOrder.status === "COMPLETED" || canOpenClose ? (
+      <section id="qa" className="mb-6 scroll-mt-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
+        <h3 className="text-lg font-semibold">QA</h3>
+        <p className="mt-1 text-sm text-stone-600">
+          {requiresQa
+            ? "High and critical work orders stay open until the operator leaves comments and an ops lead signs off."
+            : "Operator comments and an ops lead sign-off. Required before a high or critical work order can close."}
+        </p>
+
+        <div className="mt-5">
+          <label className="text-sm font-medium text-stone-700" htmlFor="operator-comment">
+            Operator comments
+          </label>
+          {canOpenClose && workOrder.status !== "COMPLETED" ? (
+            <>
+              <textarea
+                id="operator-comment"
+                value={operatorComment}
+                onChange={(event) => setOperatorComment(event.target.value)}
+                rows={4}
+                placeholder="What you found, what you did, and anything the ops lead should check."
+                className="mt-2 w-full rounded border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900"
+              />
+              <button
+                type="button"
+                disabled={submitting || !operatorComment.trim()}
+                onClick={submitOperatorComment}
+                className="mt-3 rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : "Submit comments"}
+              </button>
+            </>
+          ) : (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-stone-800">
+              {workOrder.operatorComment || "No operator comments yet."}
+            </p>
+          )}
+          {workOrder.operatorCommentAt ? (
+            <p className="mt-2 text-xs text-stone-500">
+              Submitted {formatDate(workOrder.operatorCommentAt)}
+              {workOrder.operatorCommentBy
+                ? ` by ${workOrder.operatorCommentBy.name || workOrder.operatorCommentBy.email}`
+                : ""}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="mt-6 border-t border-stone-200 pt-5">
+          <h4 className="text-sm font-semibold text-stone-900">Ops lead sign-off</h4>
+          {workOrder.qaSignedOffAt ? (
+            <p className="mt-2 text-sm text-stone-700">
+              Signed off {formatDate(workOrder.qaSignedOffAt)}
+              {workOrder.qaSignedOffBy
+                ? ` by ${workOrder.qaSignedOffBy.name || workOrder.qaSignedOffBy.email}`
+                : ""}
+              . Work order closed {formatDate(workOrder.completedAt)}.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-stone-600">
+              {workOrder.operatorComment
+                ? "Waiting for an ops lead to sign off."
+                : "Waiting for operator comments."}
+            </p>
+          )}
+          {workOrder.qaNote ? (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-stone-800">{workOrder.qaNote}</p>
+          ) : null}
+          {canSignOff && workOrder.status !== "COMPLETED" ? (
+            <div className="mt-3">
+              <label className="text-sm font-medium text-stone-700" htmlFor="qa-note">
+                Sign-off note (optional)
+              </label>
+              <textarea
+                id="qa-note"
+                value={qaNote}
+                onChange={(event) => setQaNote(event.target.value)}
+                rows={2}
+                className="mt-2 w-full rounded border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900"
+              />
+              <button
+                type="button"
+                disabled={submitting || !workOrder.operatorComment}
+                onClick={signOffWorkOrder}
+                className="mt-3 rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : "Sign off and complete"}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {!requiresQa && (workOrder.status === "COMPLETED" || canOpenClose) ? (
         <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-stone-700">
@@ -357,7 +505,7 @@ export default function WorkOrderDetailPage() {
                 as="select"
                 value={form.status}
                 onChange={updateField}
-                options={statusOptions}
+                options={statusChoices}
               />
             ) : null}
             {fieldAccess.priority ? (

@@ -38,4 +38,22 @@ const updateWorkOrderSchema = z
     message: "At least one field is required",
   });
 
-module.exports = { createWorkOrderSchema, updateWorkOrderSchema };
+const qaCommentSchema = z.object({
+  operatorComment: z.string().trim().min(1).max(4000),
+});
+
+const qaSignOffSchema = z.object({
+  note: z.string().trim().max(2000).optional(),
+});
+
+function requiresQaSignOff(priority) {
+  return priority === "HIGH" || priority === "CRITICAL";
+}
+
+module.exports = {
+  createWorkOrderSchema,
+  updateWorkOrderSchema,
+  qaCommentSchema,
+  qaSignOffSchema,
+  requiresQaSignOff,
+};

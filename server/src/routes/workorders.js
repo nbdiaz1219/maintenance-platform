@@ -2,7 +2,13 @@ const express = require("express");
 const prisma = require("../lib/prisma");
 const validate = require("../middleware/validate");
 const { workOrdersCreate, workOrdersUpdate, workOrdersDelete, workOrdersRead, workOrdersAssign } = require("../middleware/routeGuards");
-const { createWorkOrderSchema, updateWorkOrderSchema } = require("../schemas/workOrder");
+const {
+  createWorkOrderSchema,
+  updateWorkOrderSchema,
+  qaCommentSchema,
+  qaSignOffSchema,
+  requiresQaSignOff,
+} = require("../schemas/workOrder");
 const { createWorkOrderWithCode } = require("../services/workOrderCode");
 const { applyStatusTimestamps } = require("../services/workOrderStatus");
 const { canEditWorkOrder, filterWorkOrderUpdate } = require("../services/workOrderAccess");
@@ -22,6 +28,8 @@ const workOrderDetailInclude = {
   assignee: workOrderUserInclude,
   requester: workOrderUserInclude,
   completedBy: workOrderUserInclude,
+  operatorCommentBy: workOrderUserInclude,
+  qaSignedOffBy: workOrderUserInclude,
   site: true,
   notes: true,
   timeEntries: {
@@ -49,6 +57,19 @@ async function findVisibleWorkOrder(user, id) {
   });
 }
 
+function canParticipate(user, existing) {
+  const greentag = Boolean(existing.greenTagAssignment);
+  return (
+    canEditWorkOrder(user, existing) ||
+    user.role === "OPERATOR" ||
+    (greentag && hasPermission(user.role, "greentagging:write"))
+  );
+}
+
+function canSignOff(user) {
+  return user.role === "ADMIN" || user.role === "OPS_LEAD";
+}
+
 async function assertActiveAssignee(assigneeId) {
   if (!assigneeId) return;
   const assignee = await prisma.user.findFirst({
@@ -69,6 +90,8 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
         assignee: workOrderUserInclude,
         requester: workOrderUserInclude,
         completedBy: workOrderUserInclude,
+        operatorCommentBy: workOrderUserInclude,
+        qaSignedOffBy: workOrderUserInclude,
         site: true,
         notes: true,
         timeEntries: { include: { user: workOrderUserInclude } },
@@ -132,6 +155,127 @@ router.post("/", ...workOrdersCreate, validate(createWorkOrderSchema), async (re
   }
 });
 
+router.post("/:id/qa", ...workOrdersUpdate, validate(qaCommentSchema), async (req, res, next) => {
+  try {
+    const existing = await prisma.workOrder.findUnique({
+      where: { id: req.params.id },
+      include: { greenTagAssignment: { select: { id: true } } },
+    });
+    if (!existing) return res.status(404).json({ error: "Work order not found" });
+    await assertSiteAccess(req.user, existing.siteId);
+    if (!canParticipate(req.user, existing)) {
+      return res.status(403).json({ error: "Forbidden", message: "You cannot comment on this work order" });
+    }
+    if (existing.status === "COMPLETED") {
+      return res.status(400).json({ error: "Reopen the work order before changing operator comments" });
+    }
+
+    const now = new Date();
+    await prisma.workOrder.update({
+      where: { id: existing.id },
+      data: {
+        operatorComment: req.validated.operatorComment,
+        operatorCommentAt: now,
+        operatorCommentById: req.user.id,
+        qaSubmittedAt: now,
+        qaSignedOffAt: null,
+        qaSignedOffById: null,
+        qaNote: null,
+      },
+    });
+    await recordAudit({
+      action: "workorder.qa_comment",
+      entityType: "workorder",
+      entityId: existing.id,
+      actorId: req.user.id,
+      metadata: { code: existing.code, priority: existing.priority },
+    });
+
+    const order = await findVisibleWorkOrder(req.user, existing.id);
+    res.json(order);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post("/:id/sign-off", ...workOrdersUpdate, validate(qaSignOffSchema), async (req, res, next) => {
+  try {
+    const existing = await prisma.workOrder.findUnique({
+      where: { id: req.params.id },
+      include: {
+        greenTagAssignment: {
+          include: {
+            cases: true,
+            checklistItems: { select: { id: true, label: true, completedAt: true } },
+          },
+        },
+      },
+    });
+    if (!existing) return res.status(404).json({ error: "Work order not found" });
+    await assertSiteAccess(req.user, existing.siteId);
+    if (!canSignOff(req.user)) {
+      return res.status(403).json({ error: "Forbidden", message: "An ops lead signs off this work order" });
+    }
+    if (!String(existing.operatorComment || "").trim()) {
+      return res.status(400).json({ error: "Operator comments are required before sign-off" });
+    }
+    if (existing.status === "COMPLETED" && existing.qaSignedOffAt) {
+      const order = await findVisibleWorkOrder(req.user, existing.id);
+      return res.json(order);
+    }
+
+    const now = new Date();
+    const note = String(req.validated.note || "").trim() || null;
+    await prisma.workOrder.update({
+      where: { id: existing.id },
+      data: {
+        qaNote: note,
+        qaSignedOffAt: now,
+        qaSignedOffById: req.user.id,
+        status: "COMPLETED",
+        completedAt: existing.completedAt || now,
+        completedById: existing.completedById || req.user.id,
+        startedAt: existing.startedAt || now,
+      },
+    });
+    const steps = (existing.greenTagAssignment?.checklistItems || []).filter((item) =>
+      /^Step \d+ · /.test(item.label),
+    );
+    const openSteps = steps.filter((item) => !item.completedAt);
+    const caseIds = (existing.greenTagAssignment?.cases || [])
+      .filter((item) => isCaseATitle(item.title))
+      .map((item) => item.id);
+    if (caseIds.length && openSteps.length === 0) {
+      await prisma.greenTagCase.updateMany({
+        where: { id: { in: caseIds }, status: { not: "COMPLETED" } },
+        data: { status: "COMPLETED", completedAt: now },
+      });
+    }
+    await recordAudit({
+      action: "workorder.qa_signed_off",
+      entityType: "workorder",
+      entityId: existing.id,
+      actorId: req.user.id,
+      metadata: {
+        code: existing.code,
+        priority: existing.priority,
+        openChecks: openSteps.length,
+      },
+    });
+
+    const order = await findVisibleWorkOrder(req.user, existing.id);
+    res.json(order);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    next(error);
+  }
+});
+
 router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
   try {
     const existing = await prisma.workOrder.findUnique({
@@ -157,6 +301,20 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
       return res.status(403).json({ error: "Forbidden", message: "You cannot close this work order" });
     }
 
+    if (requiresQaSignOff(existing.priority)) {
+      if (!canSignOff(req.user)) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: "An ops lead signs off high and critical work orders",
+        });
+      }
+      if (!String(existing.operatorComment || "").trim()) {
+        return res.status(400).json({
+          error: "Operator comments are required before an ops lead can sign off a high or critical work order",
+        });
+      }
+    }
+
     if (existing.status === "COMPLETED") {
       const order = await findVisibleWorkOrder(req.user, existing.id);
       return res.json(order);
@@ -176,6 +334,12 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
           completedAt: now,
           completedById: req.user.id,
           startedAt: existing.startedAt || now,
+          ...(requiresQaSignOff(existing.priority)
+            ? {
+                qaSignedOffAt: existing.qaSignedOffAt || now,
+                qaSignedOffById: existing.qaSignedOffById || req.user.id,
+              }
+            : {}),
         },
       });
       const caseIds = (existing.greenTagAssignment?.cases || [])
@@ -237,7 +401,15 @@ router.post("/:id/reopen", ...workOrdersUpdate, async (req, res, next) => {
     if (existing.status !== "OPEN") {
       await prisma.workOrder.update({
         where: { id: existing.id },
-        data: { status: "OPEN", completedAt: null, completedById: null },
+        data: {
+          status: "OPEN",
+          completedAt: null,
+          completedById: null,
+          qaSignedOffAt: null,
+          qaSignedOffById: null,
+          qaNote: null,
+          qaSubmittedAt: null,
+        },
       });
       const caseIds = (existing.greenTagAssignment?.cases || [])
         .filter((item) => isCaseATitle(item.title) && item.status === "COMPLETED")
@@ -294,6 +466,17 @@ router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async
     }
 
     const data = applyStatusTimestamps(existing, filtered);
+    const nextPriority = data.priority || existing.priority;
+    if (
+      data.status === "COMPLETED" &&
+      existing.status !== "COMPLETED" &&
+      requiresQaSignOff(nextPriority) &&
+      !existing.qaSignedOffAt
+    ) {
+      return res.status(400).json({
+        error: "High and critical work orders need operator comments and an ops lead sign-off",
+      });
+    }
     if (data.status === "COMPLETED" && existing.status !== "COMPLETED" && !existing.completedById) {
       data.completedById = req.user.id;
     }

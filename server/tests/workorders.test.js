@@ -95,6 +95,35 @@ describeIfDb("work order routes", () => {
     expect(response.body.completedAt).toBeTruthy();
   });
 
+  it("requires operator comments and ops lead sign-off on critical work orders", async () => {
+    const createResponse = await request(app)
+      .post("/api/workorders")
+      .set(authHeader(token))
+      .send({ title: "Fix pump", siteId, priority: "CRITICAL" });
+
+    const blocked = await request(app)
+      .patch(`/api/workorders/${createResponse.body.id}`)
+      .set(authHeader(token))
+      .send({ status: "COMPLETED" });
+    expect(blocked.status).toBe(400);
+
+    const commented = await request(app)
+      .post(`/api/workorders/${createResponse.body.id}/qa`)
+      .set(authHeader(token))
+      .send({ operatorComment: "Replaced the seal and verified pressure." });
+    expect(commented.status).toBe(200);
+    expect(commented.body.status).not.toBe("COMPLETED");
+
+    const signed = await request(app)
+      .post(`/api/workorders/${createResponse.body.id}/sign-off`)
+      .set(authHeader(token))
+      .send({ note: "Checked the pressure reading." });
+    expect(signed.status).toBe(200);
+    expect(signed.body.status).toBe("COMPLETED");
+    expect(signed.body.qaSignedOffBy?.id).toBeTruthy();
+    expect(signed.body.operatorComment).toMatch(/seal/);
+  });
+
   it("deletes a work order", async () => {
     const createResponse = await request(app)
       .post("/api/workorders")

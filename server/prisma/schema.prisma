@@ -75,6 +75,8 @@ model User {
   workOrdersRequested WorkOrder[]     @relation("WorkOrderRequester")
   workOrdersAssigned  WorkOrder[]     @relation("WorkOrderAssignee")
   workOrdersCompleted WorkOrder[]     @relation("WorkOrderCompleter")
+  workOrderOperatorComments WorkOrder[] @relation("WorkOrderOperatorComment")
+  workOrderQaSignOffs WorkOrder[]     @relation("WorkOrderQaSignOff")
   workOrderNotes      WorkOrderNote[]
   timeEntries         WorkOrderTimeEntry[]
   siteAccess          SiteAccess[]
@@ -197,6 +199,16 @@ model WorkOrder {
   completedById String?
   completedBy   User?   @relation("WorkOrderCompleter", fields: [completedById], references: [id], onDelete: SetNull)
 
+  operatorComment     String?
+  operatorCommentAt   DateTime?
+  operatorCommentById String?
+  operatorCommentBy   User?   @relation("WorkOrderOperatorComment", fields: [operatorCommentById], references: [id], onDelete: SetNull)
+  qaSubmittedAt       DateTime?
+  qaSignedOffAt       DateTime?
+  qaSignedOffById     String?
+  qaSignedOffBy       User?   @relation("WorkOrderQaSignOff", fields: [qaSignedOffById], references: [id], onDelete: SetNull)
+  qaNote              String?
+
   dueAt       DateTime?
   startedAt   DateTime?
   completedAt DateTime?
@@ -213,6 +225,8 @@ model WorkOrder {
   @@index([priority])
   @@index([assigneeId])
   @@index([completedById])
+  @@index([operatorCommentById])
+  @@index([qaSignedOffById])
   @@index([requesterId])
   @@index([dueAt])
 }

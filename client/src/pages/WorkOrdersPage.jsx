@@ -132,6 +132,11 @@ export default function WorkOrdersPage() {
             onChange={updateField}
             options={priorityOptions}
           />
+          {form.priority === "HIGH" || form.priority === "CRITICAL" ? (
+            <p className="text-sm text-stone-600 md:col-span-2">
+              High and critical work orders stay open until the operator leaves comments and an ops lead signs off.
+            </p>
+          ) : null}
           <FormField
             label="Site"
             name="siteId"
@@ -208,7 +213,11 @@ export default function WorkOrdersPage() {
                   ? `Completed ${new Date(order.completedAt).toLocaleString()}${
                       order.completedBy ? ` by ${order.completedBy.name || order.completedBy.email}` : ""
                     }`
-                  : null,
+                  : (order.priority === "HIGH" || order.priority === "CRITICAL") && order.operatorComment
+                    ? "Awaiting ops lead sign-off"
+                    : (order.priority === "HIGH" || order.priority === "CRITICAL")
+                      ? "Needs operator comments"
+                      : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -216,6 +225,14 @@ export default function WorkOrdersPage() {
               actions={
                 user &&
                 (canEditWorkOrder(user, order) || user.role === "OPERATOR") ? (
+                  (order.priority === "HIGH" || order.priority === "CRITICAL") && order.status !== "COMPLETED" ? (
+                    <Link
+                      to={`/workorders/${order.id}#qa`}
+                      className="rounded bg-[#0176d3] px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      QA
+                    </Link>
+                  ) : (
                   <button
                     type="button"
                     disabled={submitting}
@@ -238,6 +255,7 @@ export default function WorkOrdersPage() {
                   >
                     {order.status === "COMPLETED" ? "Open" : "Close"}
                   </button>
+                  )
                 ) : null
               }
             />
