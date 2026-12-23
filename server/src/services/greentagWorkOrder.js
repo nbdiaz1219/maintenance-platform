@@ -9,7 +9,7 @@ function greentagWorkOrderTitle(title) {
 function greentagWorkOrderDescription({ assetName, summary }) {
   const lines = [
     "Opened when this A case was checked in.",
-    "Case A steps stay on the greentag job. Close this work order when the job is done.",
+    "Case A steps stay on the greentag job. Finishing the greentag closes this work order.",
   ];
   if (assetName) lines.push(`Asset: ${assetName}`);
   const notes = String(summary || "").trim();

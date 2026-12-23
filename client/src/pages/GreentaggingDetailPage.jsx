@@ -60,7 +60,6 @@ export default function GreentaggingDetailPage() {
     title: "",
     summary: "",
     instructions: "",
-    status: "OPEN",
     assetId: "",
     assigneeId: "",
   });
@@ -90,7 +89,6 @@ export default function GreentaggingDetailPage() {
         title: data.title,
         summary: data.summary || "",
         instructions: data.instructions || "",
-        status: data.status,
         assetId: data.assetId,
         assigneeId: data.assigneeId || "",
       });
@@ -153,7 +151,6 @@ export default function GreentaggingDetailPage() {
         title: assignmentForm.title.trim(),
         summary: assignmentForm.summary.trim() || null,
         instructions: assignmentForm.instructions.trim() || null,
-        status: assignmentForm.status,
         assetId: assignmentForm.assetId,
         assigneeId: assignmentForm.assigneeId || null,
       });
@@ -252,13 +249,46 @@ export default function GreentaggingDetailPage() {
     }
   }
 
+  function finishedLine(job) {
+    const when = job.workOrder?.completedAt || job.completedAt;
+    const who = job.workOrder?.completedBy?.name || job.workOrder?.completedBy?.email;
+    if (!when) return "Finished";
+    const stamp = formatDate(when);
+    return who ? `Finished ${stamp} by ${who}` : `Finished ${stamp}`;
+  }
+
+  async function handleFinish() {
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api.post(`/api/greentagging/${id}/finish`);
+      setAssignment(response.data);
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to finish greentagging"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReopenJob() {
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await api.post(`/api/greentagging/${id}/reopen`);
+      setAssignment(response.data);
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to reopen greentagging"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleQuickStatus(status) {
     setSubmitting(true);
     setError("");
     try {
       const response = await api.patch(`/api/greentagging/${id}`, { status });
       setAssignment(response.data);
-      setAssignmentForm((current) => ({ ...current, status: response.data.status }));
     } catch (err) {
       setError(getErrorMessage(err, "Unable to update status"));
     } finally {
@@ -341,41 +371,24 @@ export default function GreentaggingDetailPage() {
               {casesDone}/{assignment.cases.length} process cases
               {assignment.status === "ON_HOLD" ? " · On hold" : ""}
             </span>
-            {assignment.workOrder && writable ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  const closed = assignment.workOrder.status === "COMPLETED";
-                  setSubmitting(true);
-                  setError("");
-                  try {
-                    await api.post(`/api/workorders/${assignment.workOrder.id}/${closed ? "reopen" : "complete"}`);
-                    await load();
-                  } catch (err) {
-                    setError(getErrorMessage(err, closed ? "Unable to open work order" : "Unable to close work order"));
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {assignment.workOrder.status === "COMPLETED" ? "Open work order" : "Close work order"}
-              </button>
-            ) : null}
-            {assignment.workOrder?.status === "COMPLETED" ? (
-              <span className="text-stone-600">
-                Closed {formatDate(assignment.workOrder.completedAt)}
-                {assignment.workOrder.completedBy
-                  ? ` by ${assignment.workOrder.completedBy.name || assignment.workOrder.completedBy.email}`
-                  : ""}
-              </span>
+            {assignment.status === "COMPLETED" ? (
+              <span className="text-stone-600">{finishedLine(assignment)}</span>
             ) : null}
           </div>
         </div>
 
         {writable ? (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {assignment.status === "COMPLETED" ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleReopenJob}
+                className="rounded border border-stone-200 px-4 py-2 text-sm font-medium text-stone-700 disabled:opacity-60"
+              >
+                Reopen
+              </button>
+            ) : null}
             {assignment.status === "OPEN" || assignment.status === "ON_HOLD" ? (
               <button
                 type="button"
@@ -383,7 +396,7 @@ export default function GreentaggingDetailPage() {
                 onClick={() => handleQuickStatus("IN_PROGRESS")}
                 className="rounded bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-900 disabled:opacity-60"
               >
-                Start greentagging
+                {assignment.status === "ON_HOLD" ? "Resume" : "Start greentagging"}
               </button>
             ) : null}
             {assignment.status === "IN_PROGRESS" ? (
@@ -391,10 +404,10 @@ export default function GreentaggingDetailPage() {
                 <button
                   type="button"
                   disabled={submitting}
-                  onClick={() => handleQuickStatus("COMPLETED")}
+                  onClick={handleFinish}
                   className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  Mark complete
+                  Finish greentagging
                 </button>
                 <button
                   type="button"
@@ -405,16 +418,6 @@ export default function GreentaggingDetailPage() {
                   Put on hold
                 </button>
               </>
-            ) : null}
-            {assignment.status === "COMPLETED" ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleQuickStatus("OPEN")}
-                className="rounded border border-stone-200 px-4 py-2 text-sm font-medium text-stone-700 disabled:opacity-60"
-              >
-                Reopen to awaiting
-              </button>
             ) : null}
           </div>
         ) : null}
@@ -483,14 +486,6 @@ export default function GreentaggingDetailPage() {
                 value: asset.id,
                 label: `${asset.name}${asset.site?.name ? ` · ${asset.site.name}` : ""}`,
               }))}
-            />
-            <FormField
-              label="Status"
-              name="status"
-              as="select"
-              value={assignmentForm.status}
-              onChange={(e) => setAssignmentForm((c) => ({ ...c, status: e.target.value }))}
-              options={statusOptions}
             />
             <FormField
               label="Assignee"

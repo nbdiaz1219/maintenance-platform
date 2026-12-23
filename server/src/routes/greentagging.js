@@ -282,6 +282,168 @@ router.patch("/:id", ...greentaggingWrite, validate(updateGreenTagAssignmentSche
   }
 });
 
+async function closeLinkedWorkOrder(assignment, userId) {
+  const workOrderId = assignment.workOrderId || assignment.workOrder?.id;
+  if (!workOrderId) return;
+
+  const existing = await prisma.workOrder.findUnique({
+    where: { id: workOrderId },
+    include: {
+      greenTagAssignment: {
+        include: {
+          cases: true,
+          checklistItems: { select: { id: true, label: true, completedAt: true } },
+        },
+      },
+    },
+  });
+  if (!existing || existing.status === "COMPLETED") return;
+
+  const now = new Date();
+  await prisma.workOrder.update({
+    where: { id: existing.id },
+    data: {
+      status: "COMPLETED",
+      completedAt: now,
+      completedById: userId,
+      startedAt: existing.startedAt || now,
+    },
+  });
+
+  const steps = (existing.greenTagAssignment?.checklistItems || []).filter((item) =>
+    /^Step \d+ · /.test(item.label),
+  );
+  const openSteps = steps.filter((item) => !item.completedAt);
+  const caseIds = (existing.greenTagAssignment?.cases || [])
+    .filter((item) => isCaseATitle(item.title))
+    .map((item) => item.id);
+  if (caseIds.length && openSteps.length === 0) {
+    await prisma.greenTagCase.updateMany({
+      where: { id: { in: caseIds }, status: { not: "COMPLETED" } },
+      data: { status: "COMPLETED", completedAt: now },
+    });
+  }
+
+  await recordAudit({
+    action: "workorder.completed",
+    entityType: "workorder",
+    entityId: existing.id,
+    actorId: userId,
+    metadata: {
+      code: existing.code,
+      assetId: existing.assetId,
+      assignmentId: assignment.id,
+      checks: steps.length,
+      openChecks: openSteps.length,
+      completedAt: now.toISOString(),
+    },
+  });
+}
+
+async function reopenLinkedWorkOrder(assignment, userId) {
+  const workOrderId = assignment.workOrderId || assignment.workOrder?.id;
+  if (!workOrderId) return;
+
+  const existing = await prisma.workOrder.findUnique({
+    where: { id: workOrderId },
+    include: { greenTagAssignment: { include: { cases: true } } },
+  });
+  if (!existing || existing.status !== "COMPLETED") return;
+
+  await prisma.workOrder.update({
+    where: { id: existing.id },
+    data: {
+      status: "OPEN",
+      completedAt: null,
+      completedById: null,
+      qaSignedOffAt: null,
+      qaSignedOffById: null,
+      qaNote: null,
+      qaSubmittedAt: null,
+    },
+  });
+
+  const caseIds = (existing.greenTagAssignment?.cases || [])
+    .filter((item) => isCaseATitle(item.title) && item.status === "COMPLETED")
+    .map((item) => item.id);
+  if (caseIds.length) {
+    await prisma.greenTagCase.updateMany({
+      where: { id: { in: caseIds } },
+      data: { status: "IN_PROGRESS", completedAt: null },
+    });
+  }
+
+  await recordAudit({
+    action: "workorder.reopened",
+    entityType: "workorder",
+    entityId: existing.id,
+    actorId: userId,
+    metadata: { code: existing.code, previousStatus: existing.status },
+  });
+}
+
+router.post("/:id/finish", ...greentaggingWrite, async (req, res, next) => {
+  try {
+    const existing = await getAssignmentForUser(req.params.id, req.user);
+    if (!existing) return res.status(404).json({ error: "Greentagging assignment not found" });
+    await assertSiteAccess(req.user, existing.asset.siteId);
+
+    if (existing.status !== "COMPLETED") {
+      await prisma.greenTagAssignment.update({
+        where: { id: existing.id },
+        data: { status: "COMPLETED", completedAt: new Date() },
+      });
+      await recordAudit({
+        action: "greentagging.finished",
+        entityType: "greentagging",
+        entityId: existing.id,
+        actorId: req.user.id,
+        metadata: { title: existing.title, assetId: existing.assetId },
+      });
+    }
+
+    await closeLinkedWorkOrder(existing, req.user.id);
+    const assignment = await getAssignmentForUser(existing.id, req.user);
+    res.json(assignment);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post("/:id/reopen", ...greentaggingWrite, async (req, res, next) => {
+  try {
+    const existing = await getAssignmentForUser(req.params.id, req.user);
+    if (!existing) return res.status(404).json({ error: "Greentagging assignment not found" });
+    await assertSiteAccess(req.user, existing.asset.siteId);
+
+    if (existing.status !== "IN_PROGRESS") {
+      await prisma.greenTagAssignment.update({
+        where: { id: existing.id },
+        data: { status: "IN_PROGRESS", completedAt: null },
+      });
+      await recordAudit({
+        action: "greentagging.reopened",
+        entityType: "greentagging",
+        entityId: existing.id,
+        actorId: req.user.id,
+        metadata: { title: existing.title, previousStatus: existing.status },
+      });
+    }
+
+    await reopenLinkedWorkOrder(existing, req.user.id);
+    const assignment = await getAssignmentForUser(existing.id, req.user);
+    res.json(assignment);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    next(error);
+  }
+});
+
 router.delete("/:id", ...greentaggingDelete, async (req, res, next) => {
   try {
     const existing = await getAssignmentForUser(req.params.id, req.user);

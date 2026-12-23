@@ -396,6 +396,12 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
           completedAt: now.toISOString(),
         },
       });
+      if (existing.greenTagAssignment && existing.greenTagAssignment.status !== "COMPLETED") {
+        await prisma.greenTagAssignment.update({
+          where: { id: existing.greenTagAssignment.id },
+          data: { status: "COMPLETED", completedAt: now },
+        });
+      }
     }
 
     const order = await findVisibleWorkOrder(req.user, existing.id);
@@ -458,6 +464,12 @@ router.post("/:id/reopen", ...workOrdersUpdate, async (req, res, next) => {
         actorId: req.user.id,
         metadata: { code: existing.code, previousStatus: existing.status },
       });
+      if (existing.greenTagAssignment?.status === "COMPLETED") {
+        await prisma.greenTagAssignment.update({
+          where: { id: existing.greenTagAssignment.id },
+          data: { status: "IN_PROGRESS", completedAt: null },
+        });
+      }
     }
 
     const order = await findVisibleWorkOrder(req.user, existing.id);
@@ -519,6 +531,19 @@ router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async
       where: { id: req.params.id },
       data,
     });
+    if (existing.greenTagAssignment && data.status && data.status !== existing.status) {
+      if (data.status === "COMPLETED") {
+        await prisma.greenTagAssignment.update({
+          where: { id: existing.greenTagAssignment.id },
+          data: { status: "COMPLETED", completedAt: data.completedAt || new Date() },
+        });
+      } else if (existing.status === "COMPLETED") {
+        await prisma.greenTagAssignment.update({
+          where: { id: existing.greenTagAssignment.id },
+          data: { status: "IN_PROGRESS", completedAt: null },
+        });
+      }
+    }
     const assetId = Object.prototype.hasOwnProperty.call(data, "assetId") ? data.assetId : existing.assetId;
     if (data.assetCondition && assetId) {
       await prisma.asset.update({

@@ -71,7 +71,7 @@ function checklistProgress(assignment) {
   return `${done}/${items.length} checklist`;
 }
 
-function AssignmentCard({ item, writable, busyId, onMove, selected, onSelect }) {
+function AssignmentCard({ item, writable, busyId, onMove, onFinish, onReopen, selected, onSelect }) {
   const progress = caseProgress(item);
   const checklist = checklistProgress(item);
   const isBusy = busyId === item.id;
@@ -130,17 +130,17 @@ function AssignmentCard({ item, writable, busyId, onMove, selected, onSelect }) 
           <button
             type="button"
             disabled={isBusy}
-            onClick={() => onMove(item.id, "COMPLETED")}
+            onClick={() => onFinish(item.id)}
             className="rounded bg-[#0176d3]/20 px-3 py-1.5 text-xs font-semibold text-[#0b5cab] ring-1 ring-[#d8e6fe] disabled:opacity-60"
           >
-            Mark complete
+            Done
           </button>
         ) : null}
         {writable && item.status === "COMPLETED" ? (
           <button
             type="button"
             disabled={isBusy}
-            onClick={() => onMove(item.id, "OPEN")}
+            onClick={() => onReopen(item.id)}
             className="rounded border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-600 disabled:opacity-60"
           >
             Reopen
@@ -302,6 +302,36 @@ export default function GreentaggingPage() {
       );
     } catch (err) {
       setError(getErrorMessage(err, "Unable to update status"));
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function handleFinish(id) {
+    setBusyId(id);
+    setError("");
+    try {
+      const response = await api.post(`/api/greentagging/${id}/finish`);
+      setAssignments((current) =>
+        current.map((item) => (item.id === id ? { ...item, ...response.data } : item)),
+      );
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to finish greentagging"));
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function handleReopen(id) {
+    setBusyId(id);
+    setError("");
+    try {
+      const response = await api.post(`/api/greentagging/${id}/reopen`);
+      setAssignments((current) =>
+        current.map((item) => (item.id === id ? { ...item, ...response.data } : item)),
+      );
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to reopen greentagging"));
     } finally {
       setBusyId("");
     }
@@ -549,6 +579,8 @@ export default function GreentaggingPage() {
                       writable={writable}
                       busyId={busyId}
                       onMove={handleMove}
+                      onFinish={handleFinish}
+                      onReopen={handleReopen}
                       selected={item.id === selectedId}
                       onSelect={setSelectedId}
                     />
@@ -571,6 +603,8 @@ export default function GreentaggingPage() {
                 writable={writable}
                 busyId={busyId}
                 onMove={handleMove}
+                onFinish={handleFinish}
+                onReopen={handleReopen}
                 selected={item.id === selectedId}
                 onSelect={setSelectedId}
               />
