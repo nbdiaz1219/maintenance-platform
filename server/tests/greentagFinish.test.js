@@ -116,4 +116,36 @@ describeIfDb("greentag finish", () => {
       .send({ assetId: returnedAsset.body.id });
     expect(again.body.workOrder.id).toBe(returned.body.workOrder.id);
   });
+
+  it("opens a greentag work order for every unit on a job", async () => {
+    const { response: siteResponse } = await createSite(app, token, { name: "USS Gridley" });
+    const gridleyId = siteResponse.body.id;
+    await createAsset(app, token, gridleyId, { name: "EMTA013" });
+    await createAsset(app, token, gridleyId, { name: "EMTA021" });
+
+    const returned = await request(app)
+      .post("/api/greentagging/return-site")
+      .set(authHeader(token))
+      .send({ siteId: gridleyId });
+
+    expect(returned.status).toBe(201);
+    expect(returned.body.opened).toBe(2);
+    expect(returned.body.alreadyOpen).toBe(0);
+    expect(returned.body.jobs.map((job) => job.assetName).sort()).toEqual(["EMTA013", "EMTA021"]);
+    expect(returned.body.jobs.every((job) => /^WO-/.test(job.workOrderCode))).toBe(true);
+
+    const again = await request(app)
+      .post("/api/greentagging/return-site")
+      .set(authHeader(token))
+      .send({ siteId: gridleyId });
+    expect(again.status).toBe(201);
+    expect(again.body.opened).toBe(0);
+    expect(again.body.alreadyOpen).toBe(2);
+
+    const board = await request(app)
+      .get(`/api/greentagging?siteId=${gridleyId}`)
+      .set(authHeader(token));
+    expect(board.status).toBe(200);
+    expect(board.body).toHaveLength(2);
+  });
 });

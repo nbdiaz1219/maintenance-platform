@@ -145,10 +145,16 @@ router.get("/", ...greentaggingRead, async (req, res, next) => {
   try {
     const siteIds = await getAccessibleSiteIds(req.user);
     const { assetId, status } = req.query;
+    const siteId = String(req.query.siteId || "").trim();
+    if (siteId) await assertSiteAccess(req.user, siteId);
+
+    const access = buildGreenTagSiteFilter(siteIds);
+    const assetClause = { ...(access.asset || {}) };
+    if (siteId) assetClause.siteId = siteId;
 
     const assignments = await prisma.greenTagAssignment.findMany({
       where: {
-        ...buildGreenTagSiteFilter(siteIds),
+        ...(Object.keys(assetClause).length ? { asset: assetClause } : {}),
         ...(assetId ? { assetId } : {}),
         ...(status ? { status } : {}),
       },
@@ -158,6 +164,101 @@ router.get("/", ...greentaggingRead, async (req, res, next) => {
 
     res.json(assignments);
   } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/return-site", ...greentaggingWrite, async (req, res, next) => {
+  try {
+    const siteId = String(req.body?.siteId || "").trim();
+    if (!siteId) return res.status(400).json({ error: "Choose the job" });
+
+    const site = await prisma.site.findUnique({ where: { id: siteId } });
+    if (!site) return res.status(400).json({ error: "Job not found" });
+    await assertSiteAccess(req.user, site.id);
+
+    const assets = await prisma.asset.findMany({
+      where: { siteId: site.id },
+      orderBy: { name: "asc" },
+    });
+    if (!assets.length) {
+      return res.status(400).json({ error: `${site.name} has no units` });
+    }
+
+    const active = await prisma.greenTagAssignment.findMany({
+      where: {
+        assetId: { in: assets.map((asset) => asset.id) },
+        status: { in: ["OPEN", "IN_PROGRESS", "ON_HOLD"] },
+      },
+      select: { assetId: true },
+    });
+    const alreadyOpen = new Set(active.map((item) => item.assetId));
+    const cases = normalizeCases();
+    const checklistItems = checklistForCases(cases);
+    const opened = [];
+
+    for (const asset of assets) {
+      if (alreadyOpen.has(asset.id)) continue;
+      const title = `Returned ${asset.name}`;
+      const workOrder = await createGreentagWorkOrder({
+        title,
+        summary: `Returned with ${site.name}`,
+        asset,
+        assigneeId: null,
+        requesterId: req.user.id,
+      });
+      const assignment = await prisma.greenTagAssignment.create({
+        data: {
+          title,
+          summary: `Returned with ${site.name}`,
+          assetId: asset.id,
+          status: "OPEN",
+          workOrderId: workOrder.id,
+          cases: { create: cases },
+          checklistItems: { create: checklistItems },
+        },
+        select: {
+          id: true,
+          asset: { select: { id: true, name: true } },
+          workOrder: { select: { id: true, code: true } },
+        },
+      });
+      await recordAudit({
+        action: "greentagging.created",
+        entityType: "greentagging",
+        entityId: assignment.id,
+        actorId: req.user.id,
+        metadata: { assetId: asset.id, title, siteId: site.id, workOrderId: workOrder.id },
+      });
+      opened.push({
+        id: assignment.id,
+        assetName: assignment.asset.name,
+        workOrderCode: assignment.workOrder?.code || null,
+      });
+    }
+
+    await recordAudit({
+      action: "greentagging.returned",
+      entityType: "site",
+      entityId: site.id,
+      actorId: req.user.id,
+      metadata: { siteName: site.name, opened: opened.length, alreadyOpen: alreadyOpen.size },
+    });
+
+    res.status(201).json({
+      site: { id: site.id, name: site.name },
+      opened: opened.length,
+      alreadyOpen: alreadyOpen.size,
+      total: assets.length,
+      jobs: opened,
+    });
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: error.message });
+    }
     next(error);
   }
 });
