@@ -73,8 +73,6 @@ export default function GreentaggingDetailPage() {
     title: GREEN_TAG_CASE_OPTIONS[0]?.value || "Case A",
     directions: "",
   });
-  const [newChecklistLabel, setNewChecklistLabel] = useState("");
-
   async function load() {
     setLoading(true);
     setError("");
@@ -96,17 +94,6 @@ export default function GreentaggingDetailPage() {
         assetId: data.assetId,
         assigneeId: data.assigneeId || "",
       });
-
-      // Older assignments may have no checklist yet — seed starter steps so photo upload is visible.
-      if (can("greentagging:write") && (!data.checklistItems || data.checklistItems.length === 0)) {
-        try {
-          const seeded = await api.post(`/api/greentagging/${id}/checklist/seed`);
-          data = seeded.data;
-          setAssignment(data);
-        } catch {
-          // Leave empty; user can click "Add starter checklist".
-        }
-      }
 
       // Ensure standard Case A–W exist so the case dropdown is complete.
       if (can("greentagging:write") && !hasAllStandardCases(data.cases)) {
@@ -144,13 +131,6 @@ export default function GreentaggingDetailPage() {
   useEffect(() => {
     load();
   }, [id]);
-
-  useEffect(() => {
-    if (loading || !assignment) return;
-    if (window.location.hash === "#overall-checklist") {
-      document.getElementById("overall-checklist")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [loading, assignment?.id]);
 
   function selectCase(caseId) {
     if (!assignment) return;
@@ -294,8 +274,6 @@ export default function GreentaggingDetailPage() {
   const stepIndex = pipelineStepIndex(assignment.status);
   const casesDone = assignment.cases.filter((item) => item.status === "COMPLETED").length;
   const checklistItems = assignment.checklistItems || [];
-  const overallItems = checklistItems.filter((item) => !/^Step \d+ · /.test(item.label));
-  const checklistDone = overallItems.filter((item) => item.completedAt).length;
 
   async function toggleCaseACheck(item, completed) {
     if (!item) return;
@@ -321,12 +299,6 @@ export default function GreentaggingDetailPage() {
         action={
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge value={assignment.status} label={greenTagStatusLabel(assignment.status)} />
-            <a
-              href="#overall-checklist"
-              className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white"
-            >
-              Overall checklist
-            </a>
             <Link
               to="/greentagging"
               className="rounded border border-stone-200 px-4 py-2 text-sm font-medium"
@@ -365,14 +337,40 @@ export default function GreentaggingDetailPage() {
             })}
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <a href="#overall-checklist" className="font-semibold text-[#032d60] hover:underline">
-              Checklist {checklistDone}/{overallItems.length || 0}
-            </a>
-            <span className="text-stone-400">·</span>
             <span className="text-stone-500">
               {casesDone}/{assignment.cases.length} process cases
               {assignment.status === "ON_HOLD" ? " · On hold" : ""}
             </span>
+            {assignment.workOrder && writable ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={async () => {
+                  const closed = assignment.workOrder.status === "COMPLETED";
+                  setSubmitting(true);
+                  setError("");
+                  try {
+                    await api.post(`/api/workorders/${assignment.workOrder.id}/${closed ? "reopen" : "complete"}`);
+                    await load();
+                  } catch (err) {
+                    setError(getErrorMessage(err, closed ? "Unable to open work order" : "Unable to close work order"));
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {assignment.workOrder.status === "COMPLETED" ? "Open work order" : "Close work order"}
+              </button>
+            ) : null}
+            {assignment.workOrder?.status === "COMPLETED" ? (
+              <span className="text-stone-600">
+                Closed {formatDate(assignment.workOrder.completedAt)}
+                {assignment.workOrder.completedBy
+                  ? ` by ${assignment.workOrder.completedBy.name || assignment.workOrder.completedBy.email}`
+                  : ""}
+              </span>
+            ) : null}
           </div>
         </div>
 
@@ -418,357 +416,11 @@ export default function GreentaggingDetailPage() {
                 Reopen to awaiting
               </button>
             ) : null}
-            <a
-              href="#overall-checklist"
-              className="rounded border border-[#c9c9c9] px-4 py-2 text-sm font-semibold text-[#032d60]"
-            >
-              Jump to checklist
-            </a>
           </div>
-        ) : (
-          <div className="mt-4">
-            <a
-              href="#overall-checklist"
-              className="rounded border border-[#c9c9c9] px-4 py-2 text-sm font-semibold text-[#032d60]"
-            >
-              Jump to checklist
-            </a>
-          </div>
-        )}
+        ) : null}
       </section>
 
-      <section
-        id="overall-checklist"
-        className="mb-6 scroll-mt-6 rounded border border-[#d8e6fe] bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]"
-      >
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#0176d3]">
-              Start here
-            </p>
-            <h3 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900">Overall checklist</h3>
-            <p className="mt-2 max-w-2xl text-sm text-stone-600">
-              Check off each step. Case A keeps the reference photo with that step.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {overallItems.length ? (
-              <p className="rounded-full bg-[#0176d3]/20 px-3 py-1 text-sm font-semibold text-[#0b5cab]">
-                {checklistDone}/{overallItems.length} done
-              </p>
-            ) : null}
-            {assignment.workOrder && writable ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  const closed = assignment.workOrder.status === "COMPLETED";
-                  setSubmitting(true);
-                  setError("");
-                  try {
-                    await api.post(`/api/workorders/${assignment.workOrder.id}/${closed ? "reopen" : "complete"}`);
-                    await load();
-                  } catch (err) {
-                    setError(getErrorMessage(err, closed ? "Unable to open work order" : "Unable to close work order"));
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {assignment.workOrder.status === "COMPLETED" ? "Open work order" : "Close work order"}
-              </button>
-            ) : null}
-            {assignment.workOrder?.status === "COMPLETED" ? (
-              <p className="text-sm font-medium text-stone-800">
-                Closed {formatDate(assignment.workOrder.completedAt)}
-                {assignment.workOrder.completedBy
-                  ? ` by ${assignment.workOrder.completedBy.name || assignment.workOrder.completedBy.email}`
-                  : ""}
-              </p>
-            ) : null}
-          </div>
-        </div>
 
-        {assignment.cases.some((item) => isCaseA(item.title)) ? (
-          <div className="mb-6">
-            <CaseAGuide
-              items={checklistItems}
-              disabled={!writable || submitting}
-              onToggle={toggleCaseACheck}
-            />
-          </div>
-        ) : null}
-
-        {writable ? (
-          <form
-            className="mb-4 space-y-3"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              setSubmitting(true);
-              setError("");
-              try {
-                const response = await api.patch(`/api/greentagging/${id}`, {
-                  instructions: assignmentForm.instructions.trim() || null,
-                });
-                setAssignment(response.data);
-              } catch (err) {
-                setError(getErrorMessage(err, "Unable to save notes"));
-              } finally {
-                setSubmitting(false);
-              }
-            }}
-          >
-            <FormField
-              label="Notes (optional)"
-              name="instructions"
-              as="textarea"
-              value={assignmentForm.instructions}
-              onChange={(e) => setAssignmentForm((c) => ({ ...c, instructions: e.target.value }))}
-              placeholder="Extra guidance that doesn’t fit a checkbox…"
-            />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 disabled:opacity-60"
-            >
-              Save notes
-            </button>
-          </form>
-        ) : assignment.instructions ? (
-          <pre className="mb-4 whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
-            {assignment.instructions}
-          </pre>
-        ) : null}
-
-        {overallItems.length === 0 ? (
-          <div className="rounded border border-dashed border-[#d8e6fe] bg-stone-50 px-4 py-8 text-center">
-            <p className="text-sm text-stone-600">No checklist items yet.</p>
-            {writable ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  setSubmitting(true);
-                  setError("");
-                  try {
-                    const response = await api.post(`/api/greentagging/${id}/checklist/seed`);
-                    setAssignment(response.data);
-                  } catch (err) {
-                    setError(getErrorMessage(err, "Unable to add starter checklist"));
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="mt-3 rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-              >
-                Add starter checklist
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <ul className="space-y-3">
-            {overallItems.map((item) => {
-              const done = Boolean(item.completedAt);
-              const photos = item.photos || [];
-              return (
-                <li
-                  key={item.id}
-                  className={[
-                    "rounded border px-3 py-3",
-                    done ? "border-[#d8e6fe] bg-[#eef4ff]" : "border-stone-200 bg-stone-100",
-                  ].join(" ")}
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      className="mt-1 h-4 w-4 rounded border-stone-300"
-                      checked={done}
-                      disabled={!writable || submitting}
-                      onChange={async (event) => {
-                        setSubmitting(true);
-                        setError("");
-                        try {
-                          const response = await api.patch(
-                            `/api/greentagging/${id}/checklist/${item.id}`,
-                            { completed: event.target.checked },
-                          );
-                          setAssignment(response.data);
-                        } catch (err) {
-                          setError(getErrorMessage(err, "Unable to update checklist item"));
-                        } finally {
-                          setSubmitting(false);
-                        }
-                      }}
-                      aria-label={item.label}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className={done ? "text-sm text-stone-500 line-through" : "text-sm font-medium text-stone-900"}>
-                        {item.label}
-                      </p>
-                      {done && item.completedBy ? (
-                        <p className="mt-1 text-xs text-stone-400">
-                          Checked by {item.completedBy.name || item.completedBy.email}
-                        </p>
-                      ) : null}
-
-                      <div className="mt-3 rounded border border-dashed border-stone-200 bg-stone-50 p-3">
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-                            Photos {photos.length ? `(${photos.length})` : ""}
-                          </p>
-                          {writable ? (
-                            <label className="inline-flex cursor-pointer items-center gap-2 rounded bg-[#0176d3] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#014486]">
-                              <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.heic"
-                                className="hidden"
-                                disabled={submitting}
-                                onChange={async (event) => {
-                                  const file = event.target.files?.[0];
-                                  event.target.value = "";
-                                  if (!file) return;
-                                  setSubmitting(true);
-                                  setError("");
-                                  try {
-                                    const body = new FormData();
-                                    body.append("photo", file);
-                                    const response = await api.post(
-                                      `/api/greentagging/${id}/checklist/${item.id}/photos`,
-                                      body,
-                                    );
-                                    setAssignment(response.data);
-                                  } catch (err) {
-                                    setError(getErrorMessage(err, "Unable to upload photo"));
-                                  } finally {
-                                    setSubmitting(false);
-                                  }
-                                }}
-                              />
-                              + Add photo
-                            </label>
-                          ) : null}
-                        </div>
-
-                        {photos.length > 0 ? (
-                          <div className="flex flex-wrap gap-2">
-                            {photos.map((photo) => (
-                              <div key={photo.id} className="relative">
-                                <a href={photo.url} target="_blank" rel="noopener noreferrer" title="Open full size">
-                                  <img
-                                    src={photo.url}
-                                    alt={photo.originalName || "Checklist photo"}
-                                    className="h-24 w-24 rounded border border-stone-200 object-cover"
-                                  />
-                                </a>
-                                {writable ? (
-                                  <button
-                                    type="button"
-                                    disabled={submitting}
-                                    onClick={async () => {
-                                      if (!window.confirm("Remove this photo?")) return;
-                                      setSubmitting(true);
-                                      setError("");
-                                      try {
-                                        const response = await api.delete(
-                                          `/api/greentagging/${id}/checklist/${item.id}/photos/${photo.id}`,
-                                        );
-                                        setAssignment(response.data);
-                                      } catch (err) {
-                                        setError(getErrorMessage(err, "Unable to remove photo"));
-                                      } finally {
-                                        setSubmitting(false);
-                                      }
-                                    }}
-                                    className="absolute -right-1 -top-1 rounded-full bg-white px-1.5 text-xs text-rose-700 ring-1 ring-rose-200"
-                                    aria-label="Remove photo"
-                                  >
-                                    ×
-                                  </button>
-                                ) : null}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-xs text-stone-400">
-                            {writable
-                              ? "No photos yet — tap + Add photo to attach evidence for this step."
-                              : "No photos attached to this step."}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    {writable ? (
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={async () => {
-                          if (!window.confirm("Remove this checklist item?")) return;
-                          setSubmitting(true);
-                          setError("");
-                          try {
-                            const response = await api.delete(
-                              `/api/greentagging/${id}/checklist/${item.id}`,
-                            );
-                            setAssignment(response.data);
-                          } catch (err) {
-                            setError(getErrorMessage(err, "Unable to remove checklist item"));
-                          } finally {
-                            setSubmitting(false);
-                          }
-                        }}
-                        className="text-xs text-rose-700 hover:underline disabled:opacity-60"
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {writable ? (
-          <form
-            className="mt-4 flex flex-wrap items-end gap-3 border-t border-stone-200 pt-4"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const label = newChecklistLabel.trim();
-              if (!label) return;
-              setSubmitting(true);
-              setError("");
-              try {
-                const response = await api.post(`/api/greentagging/${id}/checklist`, { label });
-                setAssignment(response.data);
-                setNewChecklistLabel("");
-              } catch (err) {
-                setError(getErrorMessage(err, "Unable to add checklist item"));
-              } finally {
-                setSubmitting(false);
-              }
-            }}
-          >
-            <div className="min-w-[16rem] flex-1">
-              <FormField
-                label="Add checklist item"
-                name="newChecklistLabel"
-                value={newChecklistLabel}
-                onChange={(e) => setNewChecklistLabel(e.target.value)}
-                placeholder="e.g. Verify lockout completed"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded border border-[#d8e6fe] px-4 py-2 text-sm font-semibold text-[#032d60] disabled:opacity-60"
-            >
-              Add item
-            </button>
-          </form>
-        ) : null}
-      </section>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
@@ -883,7 +535,7 @@ export default function GreentaggingDetailPage() {
           </form>
         ) : (
           <section className="rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
-            <p className="text-sm text-stone-500">You can view the checklist and process cases for this assignment.</p>
+            <p className="text-sm text-stone-500">You can view the process cases for this assignment.</p>
           </section>
         )}
       </div>
@@ -954,19 +606,11 @@ export default function GreentaggingDetailPage() {
                     <StatusBadge value={activeCase.status} />
                   </div>
                   {isCaseA(activeCase.title) ? (
-                    <p className="text-sm text-stone-600">
-                      The Case A photo and checks for each step are in the checklist above
-                      {assignment.workOrder ? (
-                        <>
-                          {" "}
-                          and on work order{" "}
-                          <Link className="font-semibold text-[#032d60] hover:underline" to={`/workorders/${assignment.workOrder.id}`}>
-                            {assignment.workOrder.code}
-                          </Link>
-                        </>
-                      ) : null}
-                      .
-                    </p>
+                    <CaseAGuide
+                      items={checklistItems}
+                      disabled={!writable || submitting}
+                      onToggle={toggleCaseACheck}
+                    />
                   ) : activeCase.directions ? (
                     <pre className="whitespace-pre-wrap rounded border border-stone-200 bg-white/70 p-4 text-sm leading-relaxed text-stone-900">
                       {activeCase.directions}

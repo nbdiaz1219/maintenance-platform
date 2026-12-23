@@ -265,26 +265,6 @@ export default function GreentaggingPage() {
     [assignments, selectedId],
   );
 
-  useEffect(() => {
-    if (!selectedAssignment || !writable) return;
-    if (selectedAssignment.checklistItems?.length) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const response = await api.post(`/api/greentagging/${selectedAssignment.id}/checklist/seed`);
-        if (cancelled) return;
-        setAssignments((current) =>
-          current.map((item) => (item.id === selectedAssignment.id ? response.data : item)),
-        );
-      } catch {
-        // User can still click Add starter checklist.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedAssignment?.id, selectedAssignment?.checklistItems?.length, writable]);
-
   function updateField(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   }
