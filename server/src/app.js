@@ -20,6 +20,7 @@ const inventoryRoutes = require("./routes/inventory");
 const sopRoutes = require("./routes/sops");
 const greenTagRoutes = require("./routes/greentagging");
 const checklistRoutes = require("./routes/checklists");
+const opsLeadRoutes = require("./routes/opsLead");
 const {
   createJoinHandler,
   createInstallMacHandler,
@@ -84,6 +85,7 @@ function createApp() {
   app.use("/api/reports/work-orders", reportsWorkOrdersRoutes);
   app.use("/api/workorders", workOrderRoutes);
   app.use("/api/sync", require("./routes/sync"));
+  app.use("/api/ops-lead", opsLeadRoutes);
   app.use(routes);
 
   app.get("*", (req, res) => {
