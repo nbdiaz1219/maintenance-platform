@@ -68,6 +68,7 @@ export default function AssetsPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [assignSiteId, setAssignSiteId] = useState("");
+  const [newJobName, setNewJobName] = useState("");
   const [idiqExecution, setIdiqExecution] = useState("");
   const [assignNotice, setAssignNotice] = useState("");
 
@@ -199,6 +200,29 @@ export default function AssetsPage() {
       return next;
     });
     setAssignNotice("");
+  }
+
+  async function handleCreateJob() {
+    const name = newJobName.trim();
+    if (!name) {
+      setError("Name the job or site.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    setAssignNotice("");
+    try {
+      const response = await api.post("/api/sites", { name });
+      const site = response.data;
+      setSites((current) => [site, ...current.filter((item) => item.id !== site.id)]);
+      setAssignSiteId(site.id);
+      setNewJobName("");
+      setAssignNotice(`Created ${site.name}. Select the robots, then assign them.`);
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to create this job"));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleAssignLocation() {
@@ -340,20 +364,43 @@ export default function AssetsPage() {
             Select the equipment below. An IDIQ execution job puts this location&apos;s work orders on every unit.
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <FormField
-              label="Location"
-              name="assignSiteId"
-              as="select"
-              value={assignSiteId}
-              onChange={(event) => {
-                setAssignSiteId(event.target.value);
-                setAssignNotice("");
-              }}
-              options={[
-                { value: "", label: sites.length ? "Choose a location" : "No locations yet" },
-                ...sites.map((site) => ({ value: site.id, label: site.name })),
-              ]}
-            />
+            <div className="grid gap-3">
+              <FormField
+                label="Job or site"
+                name="assignSiteId"
+                as="select"
+                value={assignSiteId}
+                onChange={(event) => {
+                  setAssignSiteId(event.target.value);
+                  setAssignNotice("");
+                }}
+                options={[
+                  { value: "", label: sites.length ? "Choose a job or site" : "No jobs yet" },
+                  ...sites.map((site) => ({ value: site.id, label: site.name })),
+                ]}
+              />
+              {can("sites:write") ? (
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-[12rem] flex-1">
+                    <FormField
+                      label="New job or site"
+                      name="newJobName"
+                      value={newJobName}
+                      onChange={(event) => setNewJobName(event.target.value)}
+                      placeholder="USS Gridley"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submitting || !newJobName.trim()}
+                    onClick={handleCreateJob}
+                    className="rounded border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-800 disabled:opacity-60"
+                  >
+                    Create job
+                  </button>
+                </div>
+              ) : null}
+            </div>
             <fieldset className="grid gap-2">
               <legend className="text-sm font-medium text-stone-700">Is this an IDIQ execution job?</legend>
               <label className="flex items-center gap-2 text-sm text-stone-800">
