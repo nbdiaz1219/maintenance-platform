@@ -66,6 +66,10 @@ export default function AssetsPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [siteFilter, setSiteFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [assignSiteId, setAssignSiteId] = useState("");
+  const [idiqExecution, setIdiqExecution] = useState("");
+  const [assignNotice, setAssignNotice] = useState("");
 
   async function loadData({ quiet = false } = {}) {
     if (!quiet) setLoading(true);
@@ -184,6 +188,56 @@ export default function AssetsPage() {
   }, [loose, types, siteFilter, query, statusFilter]);
 
   const shownGroups = typeFilter ? groups.filter((group) => group.name === typeFilter) : groups;
+  const shownAssets = shownGroups.flatMap((group) => group.assets);
+  const canWriteAssets = isAuthenticated && can("assets:write");
+
+  function toggleAsset(assetId) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(assetId)) next.delete(assetId);
+      else next.add(assetId);
+      return next;
+    });
+    setAssignNotice("");
+  }
+
+  async function handleAssignLocation() {
+    if (!selectedIds.size) {
+      setError("Choose the equipment to assign.");
+      return;
+    }
+    if (!assignSiteId) {
+      setError("Choose a location.");
+      return;
+    }
+    if (idiqExecution !== "yes" && idiqExecution !== "no") {
+      setError("Say whether this is an IDIQ execution job.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    setAssignNotice("");
+    try {
+      const response = await api.post("/api/assets/assign-location", {
+        assetIds: [...selectedIds],
+        siteId: assignSiteId,
+        idiqExecution: idiqExecution === "yes",
+      });
+      const { location, assets: count, workOrdersAssigned } = response.data;
+      setAssignNotice(
+        workOrdersAssigned > 0
+          ? `Assigned ${count} units to ${location.name} and put ${workOrdersAssigned} work orders on that equipment.`
+          : `Assigned ${count} units to ${location.name}.`,
+      );
+      setSelectedIds(new Set());
+      setSiteFilter(assignSiteId);
+      await loadData({ quiet: true });
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to assign equipment to this location"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
   const filtersActive = Boolean(search || statusFilter || siteFilter || typeFilter);
 
   return (
@@ -278,6 +332,88 @@ export default function AssetsPage() {
           <p className="pb-2 text-sm text-stone-500">{visible.length} shown</p>
         )}
       </div>
+
+      {canWriteAssets ? (
+        <section className="mb-6 rounded border border-stone-200 bg-white p-5 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
+          <h3 className="text-lg font-semibold">Assign to a location</h3>
+          <p className="mt-1 text-sm text-stone-600">
+            Select the equipment below. An IDIQ execution job puts this location&apos;s work orders on every unit.
+          </p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <FormField
+              label="Location"
+              name="assignSiteId"
+              as="select"
+              value={assignSiteId}
+              onChange={(event) => {
+                setAssignSiteId(event.target.value);
+                setAssignNotice("");
+              }}
+              options={[
+                { value: "", label: sites.length ? "Choose a location" : "No locations yet" },
+                ...sites.map((site) => ({ value: site.id, label: site.name })),
+              ]}
+            />
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium text-stone-700">Is this an IDIQ execution job?</legend>
+              <label className="flex items-center gap-2 text-sm text-stone-800">
+                <input
+                  type="radio"
+                  name="idiqExecution"
+                  checked={idiqExecution === "yes"}
+                  onChange={() => {
+                    setIdiqExecution("yes");
+                    setAssignNotice("");
+                  }}
+                />
+                Yes. Assign the location&apos;s work orders to this equipment.
+              </label>
+              <label className="flex items-center gap-2 text-sm text-stone-800">
+                <input
+                  type="radio"
+                  name="idiqExecution"
+                  checked={idiqExecution === "no"}
+                  onChange={() => {
+                    setIdiqExecution("no");
+                    setAssignNotice("");
+                  }}
+                />
+                No. Move the equipment only.
+              </label>
+            </fieldset>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={submitting || !selectedIds.size || !assignSiteId || !idiqExecution}
+              onClick={handleAssignLocation}
+              className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {submitting ? "Assigning..." : `Assign ${selectedIds.size || ""}`.trim()}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedIds(new Set(shownAssets.map((asset) => asset.id)));
+                setAssignNotice("");
+              }}
+              className="rounded border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+            >
+              Select shown ({shownAssets.length})
+            </button>
+            {selectedIds.size > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="rounded border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700"
+              >
+                Clear
+              </button>
+            ) : null}
+            {assignNotice ? <p className="text-sm text-stone-700">{assignNotice}</p> : null}
+          </div>
+        </section>
+      ) : null}
 
       <TravelCases
         cases={cases}
@@ -405,10 +541,19 @@ export default function AssetsPage() {
                 {group.assets.length > 0 ? (
                 <ul className="divide-y divide-stone-200 overflow-hidden rounded border border-stone-200 bg-white">
                   {group.assets.map((asset) => (
-                    <li key={asset.id}>
+                    <li key={asset.id} className="flex items-center gap-3 px-3">
+                      {canWriteAssets ? (
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 shrink-0 rounded border-stone-300"
+                          checked={selectedIds.has(asset.id)}
+                          aria-label={`Select ${asset.name}`}
+                          onChange={() => toggleAsset(asset.id)}
+                        />
+                      ) : null}
                       <Link
                         to={`/assets/${asset.id}`}
-                        className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-stone-50"
+                        className="flex min-w-0 flex-1 items-center justify-between gap-4 py-4 pr-2 transition-colors hover:bg-stone-50"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-base font-semibold text-stone-900">{asset.name}</p>

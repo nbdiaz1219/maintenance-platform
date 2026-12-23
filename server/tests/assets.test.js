@@ -189,4 +189,39 @@ describeIfDb("asset routes", () => {
     expect(deleteResponse.status).toBe(409);
     expect(deleteResponse.body.error).toBe("Asset has linked work orders");
   });
+
+  it("assigns equipment to a location and puts IDIQ work orders on each unit", async () => {
+    const { response: destination } = await createSite(app, token, { name: "USS Gridley" });
+    const { response: first } = await createAsset(app, token, siteId, { name: "EMTA013" });
+    const { response: second } = await createAsset(app, token, siteId, { name: "EMTA021" });
+    await request(app)
+      .post("/api/workorders")
+      .set(authHeader(token))
+      .send({ title: "Inspect tether", siteId: destination.body.id, priority: "HIGH" });
+
+    const assigned = await request(app)
+      .post("/api/assets/assign-location")
+      .set(authHeader(token))
+      .send({
+        assetIds: [first.body.id, second.body.id],
+        siteId: destination.body.id,
+        idiqExecution: true,
+      });
+
+    expect(assigned.status).toBe(200);
+    expect(assigned.body.assets).toBe(2);
+    expect(assigned.body.workOrdersAssigned).toBe(2);
+
+    const orders = await request(app).get("/api/workorders").set(authHeader(token));
+    const onEquipment = orders.body.filter(
+      (order) => order.title === "Inspect tether" && order.assetId,
+    );
+    expect(onEquipment.map((order) => order.assetId).sort()).toEqual(
+      [first.body.id, second.body.id].sort(),
+    );
+    expect(onEquipment.every((order) => order.siteId === destination.body.id)).toBe(true);
+
+    const moved = await request(app).get(`/api/assets/${first.body.id}`).set(authHeader(token));
+    expect(moved.body.siteId).toBe(destination.body.id);
+  });
 });

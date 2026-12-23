@@ -6,6 +6,7 @@ const { createAssetSchema, updateAssetSchema } = require("../schemas/asset");
 const { recordAudit } = require("../services/auditService");
 const { ensureAssetType } = require("../services/assetTypeService");
 const { designatedCategory } = require("../services/caseCategory");
+const { createWorkOrderWithCode } = require("../services/workOrderCode");
 const {
   getAccessibleSiteIds,
   buildSiteIdFilter,
@@ -77,6 +78,123 @@ router.get("/:id", ...assetsRead, async (req, res, next) => {
     if (!asset) return res.status(404).json({ error: "Asset not found" });
     res.json(asset);
   } catch (error) {
+    next(error);
+  }
+});
+
+const OPEN_WORK_ORDERS = ["OPEN", "IN_PROGRESS", "ON_HOLD"];
+
+router.post("/assign-location", ...assetsWrite, async (req, res, next) => {
+  try {
+    const siteId = String(req.body?.siteId || "").trim();
+    const assetIds = Array.isArray(req.body?.assetIds)
+      ? [...new Set(req.body.assetIds.map((id) => String(id || "").trim()).filter(Boolean))]
+      : [];
+    const idiqExecution = req.body?.idiqExecution === true;
+    if (!siteId) return res.status(400).json({ error: "Choose a location" });
+    if (!assetIds.length) return res.status(400).json({ error: "Choose the equipment" });
+
+    const site = await prisma.site.findUnique({ where: { id: siteId } });
+    if (!site) return res.status(400).json({ error: "Location not found" });
+    await assertSiteAccess(req.user, site.id);
+
+    const assets = await prisma.asset.findMany({ where: { id: { in: assetIds } } });
+    if (assets.length !== assetIds.length) {
+      return res.status(400).json({ error: "One or more assets were not found" });
+    }
+    for (const asset of assets) {
+      await assertSiteAccess(req.user, asset.siteId);
+    }
+
+    await prisma.asset.updateMany({
+      where: { id: { in: assetIds } },
+      data: { siteId: site.id },
+    });
+    await prisma.workOrder.updateMany({
+      where: { assetId: { in: assetIds }, status: { in: OPEN_WORK_ORDERS } },
+      data: { siteId: site.id },
+    });
+
+    let workOrdersAssigned = 0;
+    if (idiqExecution) {
+      const templates = await prisma.workOrder.findMany({
+        where: {
+          siteId: site.id,
+          assetId: null,
+          status: { in: OPEN_WORK_ORDERS },
+          greenTagAssignment: { is: null },
+        },
+        orderBy: { createdAt: "asc" },
+      });
+      const packageOrders = templates.length
+        ? templates
+        : [
+            {
+              title: "IDIQ execution",
+              description: `IDIQ execution job at ${site.name}.`,
+              priority: "MEDIUM",
+              assigneeId: null,
+            },
+          ];
+
+      for (const asset of assets) {
+        const existing = await prisma.workOrder.findMany({
+          where: { assetId: asset.id, status: { in: OPEN_WORK_ORDERS } },
+          select: { title: true },
+        });
+        const have = new Set(existing.map((order) => order.title));
+        for (const template of packageOrders) {
+          if (have.has(template.title)) continue;
+          const created = await createWorkOrderWithCode({
+            title: template.title,
+            description: template.description || `IDIQ execution at ${site.name} for ${asset.name}.`,
+            status: "OPEN",
+            priority: template.priority || "MEDIUM",
+            siteId: site.id,
+            assetId: asset.id,
+            assigneeId: template.assigneeId || null,
+            requesterId: req.user.id,
+          });
+          workOrdersAssigned += 1;
+          have.add(template.title);
+          await recordAudit({
+            action: "workorder.created",
+            entityType: "workorder",
+            entityId: created.id,
+            actorId: req.user.id,
+            metadata: {
+              code: created.code,
+              assetId: asset.id,
+              siteId: site.id,
+              idiqExecution: true,
+              title: created.title,
+            },
+          });
+        }
+      }
+    }
+
+    await recordAudit({
+      action: "asset.assigned_location",
+      entityType: "site",
+      entityId: site.id,
+      actorId: req.user.id,
+      metadata: { assetIds, idiqExecution, workOrdersAssigned },
+    });
+
+    res.json({
+      location: { id: site.id, name: site.name },
+      assets: assets.length,
+      idiqExecution,
+      workOrdersAssigned,
+    });
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: error.message });
+    }
     next(error);
   }
 });
