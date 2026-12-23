@@ -35,6 +35,7 @@ export default function WorkOrdersPage() {
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const canAssign = can("workorders:assign");
+  const maintenanceOrders = workOrders.filter((order) => !order.greenTagAssignment);
 
   async function loadData() {
     setLoading(true);
@@ -107,7 +108,7 @@ export default function WorkOrdersPage() {
     <div>
       <PageHeader
         title="Work Orders"
-        description="Create tasks and assign them to any active user."
+        description="Maintenance tasks for the team. Greentagging jobs stay on the greentag board."
         action={
           !isAuthenticated ? (
             <Link to="/login" className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white">
@@ -195,10 +196,10 @@ export default function WorkOrdersPage() {
       ) : null}
 
       {loading ? <LoadingState /> : null}
-      {!loading && workOrders.length === 0 ? <EmptyState message="No work orders yet." /> : null}
-      {!loading && workOrders.length > 0 ? (
+      {!loading && maintenanceOrders.length === 0 ? <EmptyState message="No work orders yet." /> : null}
+      {!loading && maintenanceOrders.length > 0 ? (
         <div className="grid gap-4">
-          {workOrders.map((order) => (
+          {maintenanceOrders.map((order) => (
             <RecordLink
               key={order.id}
               to={`/workorders/${order.id}`}

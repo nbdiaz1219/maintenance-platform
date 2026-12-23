@@ -323,7 +323,7 @@ export default function WorkOrderDetailPage() {
           <div className="flex items-center gap-3">
             <StatusBadge value={workOrder.status} />
             <StatusBadge value={workOrder.priority} />
-            {canOpenClose && !requiresQa && workOrder.status !== "COMPLETED" ? (
+            {canOpenClose && !isGreentag && !requiresQa && workOrder.status !== "COMPLETED" ? (
               <button
                 type="button"
                 disabled={submitting}
@@ -333,7 +333,7 @@ export default function WorkOrderDetailPage() {
                 {submitting ? "Saving..." : "Close work order"}
               </button>
             ) : null}
-            {canOpenClose && workOrder.status === "COMPLETED" ? (
+            {canOpenClose && !isGreentag && workOrder.status === "COMPLETED" ? (
               <button
                 type="button"
                 disabled={submitting}
@@ -343,9 +343,18 @@ export default function WorkOrderDetailPage() {
                 {submitting ? "Saving..." : "Open work order"}
               </button>
             ) : null}
-            <Link to="/workorders" className="rounded border border-stone-200 px-4 py-2 text-sm font-medium">
-              Back to work orders
-            </Link>
+            {isGreentag ? (
+              <Link
+                to={`/greentagging/${workOrder.greenTagAssignment.id}`}
+                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white"
+              >
+                Open greentag job
+              </Link>
+            ) : (
+              <Link to="/workorders" className="rounded border border-stone-200 px-4 py-2 text-sm font-medium">
+                Back to work orders
+              </Link>
+            )}
           </div>
         }
       />
@@ -445,7 +454,7 @@ export default function WorkOrderDetailPage() {
       </section>
       ) : null}
 
-      {!requiresQa && (workOrder.status === "COMPLETED" || canOpenClose) ? (
+      {!isGreentag && !requiresQa && (workOrder.status === "COMPLETED" || canOpenClose) ? (
         <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-stone-700">

@@ -23,6 +23,7 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
 
     const workOrders = await prisma.workOrder.findMany({
       where: {
+        greenTagAssignment: { is: null },
         ...(siteId ? { siteId } : siteFilter),
         ...(status ? { status } : {}),
         ...(priority ? { priority } : {}),

@@ -65,5 +65,17 @@ describeIfDb("greentag finish", () => {
     expect(reopened.body.workOrder.status).toBe("OPEN");
     expect(reopened.body.workOrder.completedAt).toBeNull();
     expect(reopened.body.workOrder.completedBy).toBeNull();
+
+    const repair = await request(app)
+      .post("/api/workorders")
+      .set(authHeader(token))
+      .send({ title: "Replace seal", siteId });
+    expect(repair.status).toBe(201);
+
+    const report = await request(app).get("/api/reports/work-orders").set(authHeader(token));
+    expect(report.status).toBe(200);
+    const ids = report.body.workOrders.map((order) => order.id);
+    expect(ids).toContain(repair.body.id);
+    expect(ids).not.toContain(created.body.workOrder.id);
   });
 });

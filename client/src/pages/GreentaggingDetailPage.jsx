@@ -456,6 +456,18 @@ export default function GreentaggingDetailPage() {
               </dd>
             </div>
             <div className="flex justify-between gap-4">
+              <dt className="text-stone-500">Work order</dt>
+              <dd className="font-medium">
+                {assignment.workOrder ? (
+                  <Link className="text-[#032d60] hover:underline" to={`/workorders/${assignment.workOrder.id}`}>
+                    {assignment.workOrder.code}
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Completed</dt>
               <dd className="font-medium">{formatDate(assignment.completedAt)}</dd>
             </div>

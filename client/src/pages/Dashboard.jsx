@@ -95,6 +95,7 @@ export default function Dashboard() {
   const { isAuthenticated } = useAuth();
   const [assets, setAssets] = useState([]);
   const [workOrders, setWorkOrders] = useState([]);
+  const [greentags, setGreentags] = useState([]);
   const [sops, setSops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -104,21 +105,24 @@ export default function Dashboard() {
 
     async function loadDashboard() {
       try {
-        const [assetsResponse, workOrdersResponse, sopsResponse] = await Promise.all([
+        const [assetsResponse, workOrdersResponse, sopsResponse, greentagResponse] = await Promise.all([
           api.get("/api/assets"),
           api.get("/api/workorders"),
           api.get("/api/sops"),
+          api.get("/api/greentagging").catch(() => ({ data: [] })),
         ]);
 
         if (!isMounted) return;
         setAssets(Array.isArray(assetsResponse.data) ? assetsResponse.data : []);
         setWorkOrders(Array.isArray(workOrdersResponse.data) ? workOrdersResponse.data : []);
+        setGreentags(Array.isArray(greentagResponse.data) ? greentagResponse.data : []);
         setSops(Array.isArray(sopsResponse.data) ? sopsResponse.data : []);
         setError("");
       } catch (err) {
         if (!isMounted) return;
         setAssets([]);
         setWorkOrders([]);
+        setGreentags([]);
         setSops([]);
         setError(getErrorMessage(err, "Unable to load dashboard data"));
       } finally {
@@ -132,8 +136,28 @@ export default function Dashboard() {
     };
   }, []);
 
+  const maintenanceOrders = useMemo(
+    () => workOrders.filter((order) => !order.greenTagAssignment),
+    [workOrders],
+  );
+
+  const greentagSummary = useMemo(() => {
+    const awaiting = greentags.filter((job) => job.status === "OPEN" || job.status === "ON_HOLD");
+    const inProgress = greentags.filter((job) => job.status === "IN_PROGRESS");
+    const finished = greentags.filter((job) => job.status === "COMPLETED");
+    const active = [...awaiting, ...inProgress].sort(
+      (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
+    );
+    return {
+      awaiting: awaiting.length,
+      inProgress: inProgress.length,
+      finished: finished.length,
+      active: active.slice(0, 6),
+    };
+  }, [greentags]);
+
   const metrics = useMemo(() => {
-    const openOrders = workOrders.filter((order) => OPEN_STATUSES.has(order.status));
+    const openOrders = maintenanceOrders.filter((order) => OPEN_STATUSES.has(order.status));
     const openWorkOrders = openOrders.length;
     const criticalWorkOrders = openOrders.filter((order) => order.priority === "CRITICAL").length;
     const downAssets = assets.filter((asset) => asset.operationalStatus !== "OPERATIONAL").length;
@@ -190,7 +214,7 @@ export default function Dashboard() {
         ),
       },
     ];
-  }, [assets, workOrders]);
+  }, [assets, maintenanceOrders]);
 
   return (
     <div>
@@ -212,6 +236,67 @@ export default function Dashboard() {
         {metrics.map((metric) => (
           <MetricCard key={metric.label} metric={metric} loading={loading} />
         ))}
+      </section>
+
+      <section className="mt-6">
+        <article className="flow-panel p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-xl font-semibold">Greentagging</h3>
+            <Link to="/greentagging" className="text-sm font-medium text-[#0176d3] hover:text-[#032d60]">
+              Open board
+            </Link>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {[
+              { label: "Awaiting", value: greentagSummary.awaiting },
+              { label: "In progress", value: greentagSummary.inProgress },
+              { label: "Finished", value: greentagSummary.finished },
+            ].map((item) => (
+              <Link
+                key={item.label}
+                to="/greentagging"
+                className="rounded border border-stone-200 px-4 py-3 transition-colors duration-300 hover:bg-stone-100/40"
+              >
+                <p className="text-sm font-medium text-stone-500">{item.label}</p>
+                <p className="mt-1 text-2xl font-bold tracking-tight">{loading ? "..." : item.value}</p>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-4 divide-y divide-stone-200">
+            {loading ? <LoadingState label="Loading greentagging..." /> : null}
+            {!loading &&
+              greentagSummary.active.map((job) => (
+                <Link
+                  key={job.id}
+                  to={`/greentagging/${job.id}`}
+                  className="flex items-center justify-between gap-3 rounded py-3 transition-colors duration-300 hover:bg-stone-100/40"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{job.title}</p>
+                    <p className="text-sm text-stone-500">
+                      {job.asset?.name || "Asset"}
+                      {job.asset?.site?.name ? ` · ${job.asset.site.name}` : ""}
+                    </p>
+                  </div>
+                  <StatusBadge
+                    value={job.status}
+                    label={
+                      job.status === "OPEN"
+                        ? "awaiting"
+                        : job.status === "ON_HOLD"
+                          ? "on hold"
+                          : job.status === "IN_PROGRESS"
+                            ? "in progress"
+                            : job.status
+                    }
+                  />
+                </Link>
+              ))}
+            {!loading && greentagSummary.active.length === 0 ? (
+              <p className="py-3 text-stone-500">Nothing waiting to greentag.</p>
+            ) : null}
+          </div>
+        </article>
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.4fr]">
@@ -268,7 +353,7 @@ export default function Dashboard() {
                   </tr>
                 ) : null}
                 {!loading &&
-                  workOrders.slice(0, 8).map((order) => (
+                  maintenanceOrders.slice(0, 8).map((order) => (
                     <tr key={order.id} className="hover:bg-stone-100/40">
                       <td className="p-3">
                         <Link to={`/workorders/${order.id}`} className="font-mono text-xs text-[#0176d3]">
@@ -284,7 +369,7 @@ export default function Dashboard() {
                       </td>
                     </tr>
                   ))}
-                {!loading && workOrders.length === 0 ? (
+                {!loading && maintenanceOrders.length === 0 ? (
                   <tr>
                     <td className="p-3 text-stone-500" colSpan="4">
                       No work orders found.
