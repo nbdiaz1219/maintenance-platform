@@ -8,5 +8,7 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 xattr -cr "$APP" 2>/dev/null || true
+codesign --force --deep --sign - "$APP"
+xattr -cr "$APP" 2>/dev/null || true
 open "$APP"
 exit 0

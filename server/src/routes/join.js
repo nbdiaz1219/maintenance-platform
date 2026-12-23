@@ -157,11 +157,9 @@ function buildReadyZipFile(teamUrl) {
     }
 
     const fixSrc = path.join(stage, "Fix & Open.command");
-    if (!fs.existsSync(fixSrc)) {
-      const fixFallback = path.join(__dirname, "..", "..", "..", "electron", "Fix & Open.command");
-      if (fs.existsSync(fixFallback)) {
-        fs.copyFileSync(fixFallback, fixSrc);
-      }
+    const fixFallback = path.join(__dirname, "..", "..", "..", "electron", "Fix & Open.command");
+    if (fs.existsSync(fixFallback)) {
+      fs.copyFileSync(fixFallback, fixSrc);
     }
     if (fs.existsSync(fixSrc)) {
       fs.chmodSync(fixSrc, 0o755);
@@ -228,8 +226,11 @@ fi
 DEST="\${INSTALL_DIR}/\${APP_NAME}"
 rm -rf "\${DEST}"
 ditto "\${SRC}" "\${DEST}"
+# The download is rebuilt on the server, which breaks the Mac signature.
+# Re-sign on this Mac or macOS reports the app as damaged and refuses to open it.
 xattr -cr "\${DEST}" 2>/dev/null || true
-touch "\${DEST}/Contents/Info.plist" "\${DEST}/Contents/Resources/AppIcon.icns" "\${DEST}/Contents/Resources/electron.icns" "\${DEST}" 2>/dev/null || true
+codesign --force --deep --sign - "\${DEST}"
+xattr -cr "\${DEST}" 2>/dev/null || true
 
 echo "Opening…"
 open "\${DEST}"
