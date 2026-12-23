@@ -3,6 +3,7 @@ import { api, getErrorMessage } from "../api/client.js";
 import FormField from "../components/FormField.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import { emptyPrejobQuestionnaire, formatPrejobQuestionnaire } from "../lib/prejobQuestionnaire.js";
+import JobChecklistPanel from "./JobChecklistPanel.jsx";
 
 const STORAGE_KEY = "emat.opsLead.prejobQuestionnaire";
 
@@ -134,7 +135,22 @@ export default function OpsLeadJobPage() {
         >
           Prejob Questionnaire
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "checklist"}
+          onClick={() => setTab("checklist")}
+          className={
+            tab === "checklist"
+              ? "border-b-2 border-[#0176d3] px-3 py-2 text-[13px] font-bold text-[#0176d3]"
+              : "border-b-2 border-transparent px-3 py-2 text-[13px] text-[#181818]"
+          }
+        >
+          Job Checklist
+        </button>
       </div>
+
+      {tab === "checklist" ? <JobChecklistPanel /> : null}
 
       {tab === "prejob" ? (
         <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
