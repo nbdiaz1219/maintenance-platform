@@ -7,6 +7,16 @@
     <meta name="theme-color" content="#0176d3" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EMAT Tracking Database</title>
+    <script>
+      (function () {
+        var hour = new Date().getHours();
+        var dark = hour < 7 || hour >= 19;
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        var theme = document.querySelector('meta[name="theme-color"]');
+        if (theme) theme.setAttribute("content", dark ? "#1c1917" : "#f3f3f3");
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

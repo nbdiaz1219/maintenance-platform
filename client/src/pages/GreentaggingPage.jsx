@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
@@ -7,7 +7,6 @@ import FormField from "../components/FormField.jsx";
 import LoadingState from "../components/LoadingState.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import GreentagChecklistPanel from "../components/GreentagChecklistPanel.jsx";
 import GreentagCasesPanel from "../components/GreentagCasesPanel.jsx";
 import StandaloneChecklistsSection from "../components/StandaloneChecklistsSection.jsx";
 import { getRoleLabel } from "../lib/permissions.js";
@@ -108,28 +107,15 @@ function AssignmentCard({ item, writable, busyId, onMove, selected, onSelect }) 
           <p className="mt-2 line-clamp-2 text-sm text-stone-600">{item.summary}</p>
         ) : null}
 
-        {selected ? (
-          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[#032d60]">
-            Checklist open below ↓
-          </p>
-        ) : (
-          <p className="mt-3 text-xs text-stone-400">Click to open checklist</p>
-        )}
       </button>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            onSelect(item.id);
-            requestAnimationFrame(() => {
-              document.getElementById("overall-checklist")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            });
-          }}
+        <Link
+          to={`/greentagging/${item.id}`}
           className="rounded bg-[#0176d3] px-3 py-1.5 text-xs font-semibold text-white"
         >
-          Open checklist
-        </button>
+          Open job
+        </Link>
         {writable && item.status !== "IN_PROGRESS" && item.status !== "COMPLETED" ? (
           <button
             type="button"
@@ -400,9 +386,6 @@ export default function GreentaggingPage() {
           value={selectedId}
           onChange={(event) => {
             setSelectedId(event.target.value);
-            requestAnimationFrame(() => {
-              document.getElementById("overall-checklist")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            });
           }}
           options={[
             { value: "", label: assignments.length ? "Select a greentagging job…" : "No jobs yet" },
@@ -618,16 +601,6 @@ export default function GreentaggingPage() {
 
       {!loading ? (
         <div className="mt-6 space-y-0">
-          <GreentagChecklistPanel
-            assignment={selectedAssignment}
-            writable={writable}
-            onError={setError}
-            onAssignmentChange={(next) => {
-              setAssignments((current) =>
-                current.map((item) => (item.id === next.id ? next : item)),
-              );
-            }}
-          />
           <GreentagCasesPanel
             assignment={selectedAssignment}
             writable={writable}

@@ -73,3 +73,99 @@ textarea {
     display: none;
   }
 }
+
+/* Night is 7pm–7am local time. Daytime stays the light theme. */
+html.dark {
+  color: #f5f5f4;
+  background: #1c1917;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background: #1c1917;
+  color: #f5f5f4;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/70,
+html.dark .bg-white\/80,
+html.dark .hover\:bg-white:hover {
+  background-color: #292524;
+}
+
+html.dark .bg-stone-50,
+html.dark .bg-stone-100,
+html.dark .bg-\[\#f3f3f3\],
+html.dark .hover\:bg-\[\#f3f3f3\]:hover,
+html.dark .bg-\[\#eef4ff\],
+html.dark .bg-sky-50,
+html.dark .bg-amber-50 {
+  background-color: #1c1917;
+}
+
+html.dark .bg-stone-200,
+html.dark .bg-\[\#d8e6fe\] {
+  background-color: #44403c;
+}
+
+html.dark .text-stone-900,
+html.dark .text-stone-800,
+html.dark .text-\[\#181818\],
+html.dark .text-sky-800,
+html.dark .text-amber-800,
+html.dark .text-\[\#032d60\],
+html.dark .text-\[\#0b5cab\] {
+  color: #fafaf9;
+}
+
+html.dark .text-stone-700,
+html.dark .text-stone-600,
+html.dark .text-stone-500,
+html.dark .text-stone-400,
+html.dark .text-\[\#706e6b\],
+html.dark .text-\[\#444444\] {
+  color: #a8a29e;
+}
+
+html.dark .border-stone-200,
+html.dark .border-stone-300,
+html.dark .border-\[\#e5e5e5\],
+html.dark .border-\[\#c9c9c9\],
+html.dark .border-\[\#d8e6fe\],
+html.dark .border-sky-200,
+html.dark .border-amber-200,
+html.dark .flow-card,
+html.dark .flow-metric,
+html.dark .flow-panel {
+  border-color: #44403c;
+}
+
+html.dark .flow-card,
+html.dark .flow-metric,
+html.dark .flow-panel,
+html.dark .flow-input {
+  background: #292524;
+  color: #fafaf9;
+}
+
+html.dark .flow-input::placeholder {
+  color: #a8a29e;
+}
+
+html.dark .flow-input:disabled {
+  background: #1c1917;
+  color: #a8a29e;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #292524;
+  color: #fafaf9;
+  border-color: #57534e;
+}
+
+html.dark .border-l-4.bg-\[\#eef4ff\] {
+  background-color: #1e3a5f;
+  color: #93c5fd;
+}
