@@ -7,6 +7,7 @@ const { recordAudit } = require("../services/auditService");
 const { ensureAssetType } = require("../services/assetTypeService");
 const { designatedCategory } = require("../services/caseCategory");
 const { createWorkOrderWithCode } = require("../services/workOrderCode");
+const { recordAssetMove } = require("../services/assetLocation");
 const {
   getAccessibleSiteIds,
   buildSiteIdFilter,
@@ -73,6 +74,13 @@ router.get("/:id", ...assetsRead, async (req, res, next) => {
         workOrders: true,
         site: true,
         travelCase: { select: { id: true, name: true, serialNumber: true, siteId: true } },
+        locations: {
+          orderBy: { arrivedAt: "desc" },
+          include: {
+            site: { select: { id: true, name: true } },
+            assignedBy: { select: { id: true, name: true, email: true } },
+          },
+        },
       },
     });
     if (!asset) return res.status(404).json({ error: "Asset not found" });
@@ -114,6 +122,15 @@ router.post("/assign-location", ...assetsWrite, async (req, res, next) => {
       where: { assetId: { in: assetIds }, status: { in: OPEN_WORK_ORDERS } },
       data: { siteId: site.id },
     });
+    for (const asset of assets) {
+      await recordAssetMove({
+        assetId: asset.id,
+        fromSiteId: asset.siteId,
+        toSiteId: site.id,
+        idiqExecution,
+        actorId: req.user.id,
+      });
+    }
 
     let workOrdersAssigned = 0;
     if (idiqExecution) {
@@ -210,6 +227,13 @@ router.post("/", ...assetsWrite, validate(createAssetSchema), async (req, res, n
       },
     });
     await ensureAssetType(asset.siteId, asset.assetType);
+    await recordAssetMove({
+      assetId: asset.id,
+      fromSiteId: null,
+      toSiteId: asset.siteId,
+      actorId: req.user.id,
+      at: asset.createdAt,
+    });
 
     await recordAudit({
       action: "asset.created",
@@ -250,6 +274,14 @@ router.patch("/:id", ...assetsWrite, validate(updateAssetSchema), async (req, re
     });
     if (req.validated.assetType) {
       await ensureAssetType(asset.siteId, asset.assetType);
+    }
+    if (req.validated.siteId && req.validated.siteId !== existing.siteId) {
+      await recordAssetMove({
+        assetId: asset.id,
+        fromSiteId: existing.siteId,
+        toSiteId: req.validated.siteId,
+        actorId: req.user.id,
+      });
     }
 
     await recordAudit({

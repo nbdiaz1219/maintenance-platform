@@ -295,6 +295,35 @@ export default function AssetDetailPage() {
         )}
       </div>
 
+      <section className="mt-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
+        <h3 className="text-lg font-semibold">Where this robot has been</h3>
+        <p className="mt-1 text-sm text-stone-600">Each row is a job. The open row is where it is now.</p>
+        {(asset.locations || []).length === 0 ? (
+          <p className="mt-4 text-sm text-stone-500">No job history yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-stone-200">
+            {asset.locations.map((stop) => (
+              <li key={stop.id} className="flex flex-wrap items-baseline justify-between gap-3 py-3">
+                <div>
+                  <p className="font-medium">
+                    {stop.site?.name || "Unknown job"}
+                    {stop.leftAt ? "" : " · Current"}
+                    {stop.idiqExecution ? " · IDIQ execution" : ""}
+                  </p>
+                  <p className="mt-1 text-sm text-stone-500">
+                    {formatDate(stop.arrivedAt)}
+                    {stop.leftAt ? ` – ${formatDate(stop.leftAt)}` : ""}
+                    {stop.assignedBy
+                      ? ` · ${stop.assignedBy.name || stop.assignedBy.email}`
+                      : ""}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <SalesforcePanel asset={asset} />
 
       <section className="mt-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">

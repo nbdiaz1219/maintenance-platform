@@ -92,6 +92,7 @@ model User {
   standaloneChecklists StandaloneChecklist[] @relation("StandaloneChecklistCreator")
   standaloneChecklistCompletions StandaloneChecklistItem[] @relation("StandaloneChecklistCompleter")
   standaloneChecklistPhotos StandaloneChecklistPhoto[] @relation("StandaloneChecklistPhotoUploader")
+  assetLocationsAssigned AssetLocation[] @relation("AssetLocationAssigner")
 }
 
 // ——— Locations & equipment ———
@@ -105,6 +106,7 @@ model Site {
   updatedAt    DateTime @updatedAt
 
   assets      Asset[]
+  assetLocations AssetLocation[]
   assetTypes  AssetType[]
   travelCases TravelCase[]
   workOrders WorkOrder[]
@@ -133,6 +135,7 @@ model Asset {
   workOrders WorkOrder[]
   inventoryParts InventoryPart[]
   greenTagAssignments GreenTagAssignment[]
+  locations  AssetLocation[]
   caseId     String?
   travelCase TravelCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
 
@@ -140,6 +143,25 @@ model Asset {
   @@index([operationalStatus])
   @@index([assetType])
   @@index([caseId])
+}
+
+/// One stop in a robot's job history. The open row is where it is now.
+model AssetLocation {
+  id            String    @id @default(cuid())
+  assetId       String
+  asset         Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  siteId        String
+  site          Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  arrivedAt     DateTime  @default(now())
+  leftAt        DateTime?
+  idiqExecution Boolean   @default(false)
+  assignedById  String?
+  assignedBy    User?     @relation("AssetLocationAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+
+  @@index([assetId, arrivedAt])
+  @@index([siteId])
+  @@index([assignedById])
 }
 
 /// A shipping case. Equipment packed into it moves together.

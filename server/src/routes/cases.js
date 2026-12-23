@@ -214,6 +214,21 @@ router.post("/:id/ship", ...assetsWrite, validate(shipSchema), async (req, res, 
         where: { caseId: existing.id },
         data: { siteId: destination.id },
       });
+      const movedAt = new Date();
+      for (const asset of existing.assets) {
+        await tx.assetLocation.updateMany({
+          where: { assetId: asset.id, leftAt: null },
+          data: { leftAt: movedAt },
+        });
+        await tx.assetLocation.create({
+          data: {
+            assetId: asset.id,
+            siteId: destination.id,
+            arrivedAt: movedAt,
+            assignedById: req.user.id,
+          },
+        });
+      }
       return tx.travelCase.update({
         where: { id: existing.id },
         data: { siteId: destination.id, shippedAt: new Date() },

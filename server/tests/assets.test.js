@@ -223,5 +223,10 @@ describeIfDb("asset routes", () => {
 
     const moved = await request(app).get(`/api/assets/${first.body.id}`).set(authHeader(token));
     expect(moved.body.siteId).toBe(destination.body.id);
+    expect(moved.body.locations[0].site.id).toBe(destination.body.id);
+    expect(moved.body.locations[0].leftAt).toBeNull();
+    expect(moved.body.locations[0].idiqExecution).toBe(true);
+    expect(moved.body.locations[1].siteId).toBe(siteId);
+    expect(moved.body.locations[1].leftAt).toBeTruthy();
   });
 });
