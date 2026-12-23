@@ -1,0 +1,25 @@
+---
+description: Admin always has full access to every feature
+alwaysApply: true
+---
+
+# Admin has full functionality
+
+The Admin role can use every screen, action, and API. A feature built for Ops Lead, Operator, or Requester still includes Admin.
+
+## Always do
+
+- Grant `ADMIN` on every new permission in both `server/src/lib/permissions.js` and `client/src/lib/permissions.js`.
+- Keep `hasPermission` returning true for `ADMIN` on every defined permission. Do not remove that bypass.
+- Gate UI and routes with `can()` / `hasPermission`, or an explicit check that includes `ADMIN`.
+- When a tab, button, or endpoint is limited to one role, Admin is included in that limit.
+
+## Never do
+
+- Hide a page from Admin because it is named for another role.
+- Add a permission array that lists `OPS_LEAD` or `OPERATOR` and omits `ADMIN`.
+
+```js
+// Admin is included even when the screen is for Ops Leads.
+"ops-lead-job:view": ["ADMIN", "OPS_LEAD"],
+```
