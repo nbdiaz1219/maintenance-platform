@@ -68,8 +68,8 @@ const PERMISSIONS = {
   "access-requests:read": ["ADMIN", "OPS_LEAD"],
   "access-requests:review": ["ADMIN", "OPS_LEAD"],
 
-  // Ops Lead job workspace. Hidden from every other role, including Admin.
-  "ops-lead-job:view": ["OPS_LEAD"],
+  // Ops Lead job workspace. Admin has it too.
+  "ops-lead-job:view": ["ADMIN", "OPS_LEAD"],
 
   // Department SOPs
   "sops:read": ROLES,
@@ -81,6 +81,7 @@ function hasPermission(role, permission) {
   if (!role || !permission) return false;
   const allowed = PERMISSIONS[permission];
   if (!allowed) return false;
+  if (role === "ADMIN") return true;
   return allowed.includes(role);
 }
 
