@@ -306,7 +306,8 @@ export default function WorkOrderDetailPage() {
   if (loading) return <LoadingState />;
   if (!workOrder) return <ErrorBanner message={error || "Work order not found"} />;
 
-  const requiresQa = requiresQaSignOff(workOrder.priority);
+  const isGreentag = Boolean(workOrder.greenTagAssignment);
+  const requiresQa = requiresQaSignOff(workOrder.priority) && !isGreentag;
   const canSignOff = user?.role === "ADMIN" || user?.role === "OPS_LEAD";
   const statusChoices =
     requiresQa && !workOrder.qaSignedOffAt
@@ -351,6 +352,7 @@ export default function WorkOrderDetailPage() {
 
       <ErrorBanner message={error} />
 
+      {!isGreentag ? (
       <section id="qa" className="mb-6 scroll-mt-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
         <h3 className="text-lg font-semibold">QA</h3>
         <p className="mt-1 text-sm text-stone-600">
@@ -441,6 +443,7 @@ export default function WorkOrderDetailPage() {
           ) : null}
         </div>
       </section>
+      ) : null}
 
       {!requiresQa && (workOrder.status === "COMPLETED" || canOpenClose) ? (
         <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">

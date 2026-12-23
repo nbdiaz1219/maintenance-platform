@@ -342,15 +342,6 @@ export default function GreentaggingDetailPage() {
               {assignment.status === "ON_HOLD" ? " · On hold" : ""}
             </span>
             {assignment.workOrder && writable ? (
-              assignment.workOrder.status !== "COMPLETED" &&
-              (assignment.workOrder.priority === "HIGH" || assignment.workOrder.priority === "CRITICAL") ? (
-                <Link
-                  to={`/workorders/${assignment.workOrder.id}#qa`}
-                  className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white"
-                >
-                  QA sign-off
-                </Link>
-              ) : (
               <button
                 type="button"
                 disabled={submitting}
@@ -371,16 +362,6 @@ export default function GreentaggingDetailPage() {
               >
                 {assignment.workOrder.status === "COMPLETED" ? "Open work order" : "Close work order"}
               </button>
-              )
-            ) : null}
-            {assignment.workOrder &&
-            assignment.workOrder.status !== "COMPLETED" &&
-            (assignment.workOrder.priority === "HIGH" || assignment.workOrder.priority === "CRITICAL") ? (
-              <span className="text-stone-600">
-                {assignment.workOrder.operatorComment
-                  ? "Waiting for ops lead sign-off"
-                  : "Needs operator comments before it can close"}
-              </span>
             ) : null}
             {assignment.workOrder?.status === "COMPLETED" ? (
               <span className="text-stone-600">

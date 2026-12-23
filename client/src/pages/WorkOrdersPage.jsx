@@ -213,9 +213,11 @@ export default function WorkOrdersPage() {
                   ? `Completed ${new Date(order.completedAt).toLocaleString()}${
                       order.completedBy ? ` by ${order.completedBy.name || order.completedBy.email}` : ""
                     }`
-                  : (order.priority === "HIGH" || order.priority === "CRITICAL") && order.operatorComment
+                  : (order.priority === "HIGH" || order.priority === "CRITICAL") &&
+                      !order.greenTagAssignment &&
+                      order.operatorComment
                     ? "Awaiting ops lead sign-off"
-                    : (order.priority === "HIGH" || order.priority === "CRITICAL")
+                    : (order.priority === "HIGH" || order.priority === "CRITICAL") && !order.greenTagAssignment
                       ? "Needs operator comments"
                       : null,
               ]
@@ -225,7 +227,9 @@ export default function WorkOrdersPage() {
               actions={
                 user &&
                 (canEditWorkOrder(user, order) || user.role === "OPERATOR") ? (
-                  (order.priority === "HIGH" || order.priority === "CRITICAL") && order.status !== "COMPLETED" ? (
+                  (order.priority === "HIGH" || order.priority === "CRITICAL") &&
+                  !order.greenTagAssignment &&
+                  order.status !== "COMPLETED" ? (
                     <Link
                       to={`/workorders/${order.id}#qa`}
                       className="rounded bg-[#0176d3] px-3 py-1.5 text-xs font-semibold text-white"

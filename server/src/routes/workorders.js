@@ -125,6 +125,7 @@ router.get("/", ...workOrdersRead, async (req, res, next) => {
         site: true,
         notes: true,
         timeEntries: { include: { user: workOrderUserInclude } },
+        greenTagAssignment: { select: { id: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -331,7 +332,7 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
       return res.status(403).json({ error: "Forbidden", message: "You cannot close this work order" });
     }
 
-    if (requiresQaSignOff(existing.priority)) {
+    if (requiresQaSignOff(existing.priority) && !greentag) {
       if (!canSignOff(req.user)) {
         return res.status(403).json({
           error: "Forbidden",
@@ -364,7 +365,7 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
           completedAt: now,
           completedById: req.user.id,
           startedAt: existing.startedAt || now,
-          ...(requiresQaSignOff(existing.priority)
+          ...(requiresQaSignOff(existing.priority) && !greentag
             ? {
                 qaSignedOffAt: existing.qaSignedOffAt || now,
                 qaSignedOffById: existing.qaSignedOffById || req.user.id,
@@ -474,7 +475,10 @@ router.post("/:id/reopen", ...workOrdersUpdate, async (req, res, next) => {
 
 router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async (req, res, next) => {
   try {
-    const existing = await prisma.workOrder.findUnique({ where: { id: req.params.id } });
+    const existing = await prisma.workOrder.findUnique({
+      where: { id: req.params.id },
+      include: { greenTagAssignment: { select: { id: true } } },
+    });
     if (!existing) return res.status(404).json({ error: "Work order not found" });
 
     await assertSiteAccess(req.user, existing.siteId);
@@ -501,6 +505,7 @@ router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async
       data.status === "COMPLETED" &&
       existing.status !== "COMPLETED" &&
       requiresQaSignOff(nextPriority) &&
+      !existing.greenTagAssignment &&
       !existing.qaSignedOffAt
     ) {
       return res.status(400).json({
