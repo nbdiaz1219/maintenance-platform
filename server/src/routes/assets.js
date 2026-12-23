@@ -5,6 +5,7 @@ const { assetsWrite, assetsDelete, assetsRead } = require("../middleware/routeGu
 const { createAssetSchema, updateAssetSchema } = require("../schemas/asset");
 const { recordAudit } = require("../services/auditService");
 const { ensureAssetType } = require("../services/assetTypeService");
+const { designatedCategory } = require("../services/caseCategory");
 const {
   getAccessibleSiteIds,
   buildSiteIdFilter,
@@ -84,7 +85,12 @@ router.post("/", ...assetsWrite, validate(createAssetSchema), async (req, res, n
   try {
     await assertSiteAccess(req.user, req.validated.siteId);
 
-    const asset = await prisma.asset.create({ data: req.validated });
+    const asset = await prisma.asset.create({
+      data: {
+        ...req.validated,
+        assetType: designatedCategory(req.validated.assetType, req.validated.name, req.validated.serialNumber),
+      },
+    });
     await ensureAssetType(asset.siteId, asset.assetType);
 
     await recordAudit({
@@ -112,9 +118,17 @@ router.patch("/:id", ...assetsWrite, validate(updateAssetSchema), async (req, re
     const targetSiteId = req.validated.siteId || existing.siteId;
     await assertSiteAccess(req.user, targetSiteId);
 
+    const nextName = req.validated.name || existing.name;
+    const nextSerial = req.validated.serialNumber === undefined ? existing.serialNumber : req.validated.serialNumber;
+    const nextType = req.validated.assetType === undefined ? existing.assetType : req.validated.assetType;
     const asset = await prisma.asset.update({
       where: { id: req.params.id },
-      data: req.validated,
+      data: {
+        ...req.validated,
+        ...(req.validated.assetType !== undefined || req.validated.name !== undefined
+          ? { assetType: designatedCategory(nextType, nextName, nextSerial) }
+          : {}),
+      },
     });
     if (req.validated.assetType) {
       await ensureAssetType(asset.siteId, asset.assetType);

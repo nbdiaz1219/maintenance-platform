@@ -7,6 +7,7 @@ import FormField from "../components/FormField.jsx";
 import LoadingState from "../components/LoadingState.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import { displayCategory } from "../lib/caseCategory.js";
 import { formatDate } from "../utils/labels.js";
 
 function SalesforcePanel({ asset }) {
@@ -95,7 +96,7 @@ export default function AssetDetailPage() {
         description: assetResponse.data.description || "",
         serialNumber: assetResponse.data.serialNumber || "",
         operationalStatus: assetResponse.data.operationalStatus,
-        assetType: assetResponse.data.assetType || "Uncategorized",
+        assetType: displayCategory(assetResponse.data),
       });
     } catch (err) {
       setError(getErrorMessage(err, "Unable to load asset"));
@@ -190,7 +191,7 @@ export default function AssetDetailPage() {
           <dl className="mt-4 space-y-3 text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Type</dt>
-              <dd className="font-medium">{asset.assetType || "Uncategorized"}</dd>
+              <dd className="font-medium">{displayCategory(asset)}</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Serial number</dt>

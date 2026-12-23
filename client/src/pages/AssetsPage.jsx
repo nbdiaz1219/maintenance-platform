@@ -9,6 +9,7 @@ import FormField from "../components/FormField.jsx";
 import LoadingState from "../components/LoadingState.jsx";
 import PageHeader, { EmptyState } from "../components/PageHeader.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import { categoryRank, displayCategory, inferCaseCategory } from "../lib/caseCategory.js";
 
 const statusOptions = [
   { value: "OPERATIONAL", label: "Operational" },
@@ -29,7 +30,7 @@ const emptyForm = {
 };
 
 function assetTypeName(asset) {
-  return (asset.assetType || "Uncategorized").trim() || "Uncategorized";
+  return displayCategory(asset);
 }
 
 function matchesSearch(asset, query) {
@@ -96,7 +97,14 @@ export default function AssetsPage() {
   }, []);
 
   function updateField(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    setForm((current) => {
+      const next = { ...current, [event.target.name]: event.target.value };
+      if (event.target.name === "name") {
+        const untouched = !current.assetType || current.assetType === "Robots" || current.assetType === "Uncategorized";
+        if (untouched) next.assetType = inferCaseCategory(event.target.value);
+      }
+      return next;
+    });
   }
 
   function selectSite(siteId) {
@@ -170,7 +178,7 @@ export default function AssetsPage() {
     }
     for (const group of map.values()) {
       group.assets.sort((a, b) => a.name.localeCompare(b.name));
-      if (group.name === "Uncategorized" && group.order >= 10000) group.order = 20000;
+      group.order = categoryRank(group.name);
     }
     return [...map.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   }, [loose, types, siteFilter, query, statusFilter]);
@@ -385,7 +393,10 @@ export default function AssetsPage() {
           <div className="space-y-8">
             {shownGroups.map((group) => (
               <section key={group.name}>
-                <h3 className="mb-3 text-xl font-semibold text-stone-900">{group.name}</h3>
+                <h3 className="mb-3 text-xl font-semibold text-stone-900">
+                  {group.name}
+                  <span className="ml-2 text-sm font-medium text-stone-500">{group.assets.length}</span>
+                </h3>
                 {group.assets.length === 0 ? (
                   <p className="rounded border border-dashed border-stone-200 px-5 py-4 text-sm text-stone-500">
                     No assets in this type yet.
