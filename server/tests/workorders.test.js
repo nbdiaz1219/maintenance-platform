@@ -76,6 +76,25 @@ describeIfDb("work order routes", () => {
     expect(detail.body.previousWorkOrders[0].code).toBe(older.body.code);
   });
 
+  it("records the asset condition and updates the asset", async () => {
+    const { response: assetResponse } = await createAsset(app, token, siteId, { name: "EMTA021" });
+    const created = await request(app)
+      .post("/api/workorders")
+      .set(authHeader(token))
+      .send({ title: "Check O-rings", siteId, assetId: assetResponse.body.id });
+
+    const updated = await request(app)
+      .patch(`/api/workorders/${created.body.id}`)
+      .set(authHeader(token))
+      .send({ assetCondition: "DEGRADED" });
+
+    expect(updated.status).toBe(200);
+    expect(updated.body.assetCondition).toBe("DEGRADED");
+
+    const asset = await request(app).get(`/api/assets/${assetResponse.body.id}`).set(authHeader(token));
+    expect(asset.body.operationalStatus).toBe("DEGRADED");
+  });
+
   it("returns 404 for a missing work order", async () => {
     const response = await request(app)
       .get("/api/workorders/nonexistent-id")

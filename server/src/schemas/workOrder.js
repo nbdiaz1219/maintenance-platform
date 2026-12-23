@@ -10,6 +10,8 @@ const workOrderStatusSchema = z.enum([
 
 const workOrderPrioritySchema = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]);
 
+const assetConditionSchema = z.enum(["OPERATIONAL", "DEGRADED", "OFFLINE", "DECOMMISSIONED"]);
+
 const createWorkOrderSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
@@ -27,6 +29,7 @@ const updateWorkOrderSchema = z
     description: z.string().nullable().optional(),
     status: workOrderStatusSchema.optional(),
     priority: workOrderPrioritySchema.optional(),
+    assetCondition: assetConditionSchema.optional(),
     siteId: z.string().min(1).optional(),
     assetId: z.string().min(1).nullable().optional(),
     assigneeId: z.string().min(1).nullable().optional(),

@@ -25,6 +25,17 @@ const priorityOptions = [
   { value: "CRITICAL", label: "Critical" },
 ];
 
+const conditionOptions = [
+  { value: "OPERATIONAL", label: "Operation" },
+  { value: "DEGRADED", label: "Degraded" },
+  { value: "OFFLINE", label: "Out of service" },
+  { value: "DECOMMISSIONED", label: "Decommission" },
+];
+
+function conditionLabel(value) {
+  return conditionOptions.find((option) => option.value === value)?.label || "";
+}
+
 function requiresQaSignOff(priority) {
   return priority === "HIGH" || priority === "CRITICAL";
 }
@@ -106,6 +117,8 @@ export default function WorkOrderDetailPage() {
         description: orderResponse.data.description || "",
         status: orderResponse.data.status,
         priority: orderResponse.data.priority,
+        assetCondition:
+          orderResponse.data.assetCondition || orderResponse.data.asset?.operationalStatus || "OPERATIONAL",
         siteId: orderResponse.data.siteId,
         assetId: orderResponse.data.assetId || "",
         assigneeId: orderResponse.data.assigneeId || "",
@@ -194,6 +207,10 @@ export default function WorkOrderDetailPage() {
       if (name === "siteId") {
         next.assetId = "";
       }
+      if (name === "assetId") {
+        const asset = assets.find((item) => item.id === value);
+        if (asset?.operationalStatus) next.assetCondition = asset.operationalStatus;
+      }
       return next;
     });
   }
@@ -204,6 +221,7 @@ export default function WorkOrderDetailPage() {
     if (fieldAccess.description) payload.description = form.description || null;
     if (fieldAccess.status) payload.status = form.status;
     if (fieldAccess.priority) payload.priority = form.priority;
+    if (user?.role !== "REQUESTER" && form.assetCondition) payload.assetCondition = form.assetCondition;
     if (fieldAccess.siteId) payload.siteId = form.siteId;
     if (fieldAccess.assetId) payload.assetId = form.assetId || null;
     if (fieldAccess.assigneeId) payload.assigneeId = form.assigneeId || null;
@@ -483,6 +501,7 @@ export default function WorkOrderDetailPage() {
                   <p className="mt-1 text-sm text-stone-500">
                     {[
                       `Opened ${formatDate(order.createdAt)}`,
+                      conditionLabel(order.assetCondition) || null,
                       order.assignee ? `Assigned ${order.assignee.name || order.assignee.email}` : null,
                       order.completedAt
                         ? `Closed ${formatDate(order.completedAt)}${
@@ -523,6 +542,12 @@ export default function WorkOrderDetailPage() {
             <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Assignee</dt>
               <dd className="font-medium">{workOrder.assignee?.name || workOrder.assignee?.email || "Unassigned"}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-stone-500">Condition</dt>
+              <dd className="font-medium">
+                {conditionLabel(workOrder.assetCondition || workOrder.asset?.operationalStatus) || "—"}
+              </dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-stone-500">Due</dt>
@@ -572,6 +597,16 @@ export default function WorkOrderDetailPage() {
                 value={form.priority}
                 onChange={updateField}
                 options={priorityOptions}
+              />
+            ) : null}
+            {user?.role !== "REQUESTER" ? (
+              <FormField
+                label="Condition"
+                name="assetCondition"
+                as="select"
+                value={form.assetCondition || "OPERATIONAL"}
+                onChange={updateField}
+                options={conditionOptions}
               />
             ) : null}
             {fieldAccess.siteId ? (

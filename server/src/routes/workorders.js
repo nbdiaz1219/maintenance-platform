@@ -70,6 +70,7 @@ async function findVisibleWorkOrder(user, id) {
           title: true,
           status: true,
           priority: true,
+          assetCondition: true,
           createdAt: true,
           startedAt: true,
           completedAt: true,
@@ -513,6 +514,20 @@ router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async
       where: { id: req.params.id },
       data,
     });
+    const assetId = Object.prototype.hasOwnProperty.call(data, "assetId") ? data.assetId : existing.assetId;
+    if (data.assetCondition && assetId) {
+      await prisma.asset.update({
+        where: { id: assetId },
+        data: { operationalStatus: data.assetCondition },
+      });
+      await recordAudit({
+        action: "asset.updated",
+        entityType: "asset",
+        entityId: assetId,
+        actorId: req.user.id,
+        metadata: { operationalStatus: data.assetCondition, workOrderId: existing.id },
+      });
+    }
     const workOrder = await findVisibleWorkOrder(req.user, req.params.id);
 
     await recordAudit({

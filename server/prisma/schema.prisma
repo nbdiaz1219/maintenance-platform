@@ -183,6 +183,8 @@ model WorkOrder {
   description String?
   status      WorkOrderStatus   @default(OPEN)
   priority    WorkOrderPriority @default(MEDIUM)
+  /// Condition of the asset as recorded on this work order.
+  assetCondition AssetOperationalStatus?
 
   siteId String
   site   Site   @relation(fields: [siteId], references: [id], onDelete: Restrict)
