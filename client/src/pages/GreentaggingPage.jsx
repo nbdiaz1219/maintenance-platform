@@ -176,8 +176,8 @@ export default function GreentaggingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [assetFilter, setAssetFilter] = useState(searchParams.get("assetId") || "");
-  const [siteFilter, setSiteFilter] = useState("");
-  const [returnSiteId, setReturnSiteId] = useState("");
+  const [siteFilter, setSiteFilter] = useState(searchParams.get("siteId") || "");
+  const [returnSiteId, setReturnSiteId] = useState(searchParams.get("siteId") || "");
   const [showCancelled, setShowCancelled] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedId, setSelectedId] = useState("");

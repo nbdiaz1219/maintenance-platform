@@ -27,6 +27,7 @@ import SubmittedReportsPage from "./pages/SubmittedReportsPage.jsx";
 import WorkOrdersReportPage from "./pages/WorkOrdersReportPage.jsx";
 import GreentaggingPage from "./pages/GreentaggingPage.jsx";
 import GreentaggingDetailPage from "./pages/GreentaggingDetailPage.jsx";
+import OpsLeadJobPage from "./pages/OpsLeadJobPage.jsx";
 
 export default function App() {
   return (
@@ -46,6 +47,14 @@ export default function App() {
             }
           >
             <Route path="/" element={<Dashboard />} />
+            <Route
+              path="/ops-lead/job"
+              element={
+                <PermissionRoute permission="ops-lead-job:view">
+                  <OpsLeadJobPage />
+                </PermissionRoute>
+              }
+            />
             <Route path="/sites" element={<SitesPage />} />
             <Route path="/sites/:id" element={<SiteDetailPage />} />
             <Route path="/assets" element={<AssetsPage />} />

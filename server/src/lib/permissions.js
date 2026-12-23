@@ -68,6 +68,9 @@ const PERMISSIONS = {
   "access-requests:read": ["ADMIN", "OPS_LEAD"],
   "access-requests:review": ["ADMIN", "OPS_LEAD"],
 
+  // Ops Lead job workspace. Hidden from every other role, including Admin.
+  "ops-lead-job:view": ["OPS_LEAD"],
+
   // Department SOPs
   "sops:read": ROLES,
   "sops:write": ["ADMIN", "OPS_LEAD"],

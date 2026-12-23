@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 const navItems = [
   { to: "/", label: "Dashboard", end: true },
+  { to: "/ops-lead/job", label: "Ops Lead Job 1-Stop", permission: "ops-lead-job:view" },
   { to: "/sites", label: "Sites" },
   { to: "/assets", label: "Assets" },
   { to: "/workorders", label: "Work Orders" },

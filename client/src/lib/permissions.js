@@ -57,6 +57,7 @@ const PERMISSIONS = {
   "access-requests:create": ROLES,
   "access-requests:read": ["ADMIN", "OPS_LEAD"],
   "access-requests:review": ["ADMIN", "OPS_LEAD"],
+  "ops-lead-job:view": ["OPS_LEAD"],
   "sops:read": ROLES,
   "sops:write": ["ADMIN", "OPS_LEAD"],
   "sops:delete": ["ADMIN", "OPS_LEAD"],
