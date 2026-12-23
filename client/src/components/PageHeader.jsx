@@ -13,17 +13,18 @@ export default function PageHeader({ title, description, action }) {
   );
 }
 
-export function RecordLink({ to, title, subtitle, badge }) {
+export function RecordLink({ to, title, subtitle, badge, actions }) {
   return (
-    <Link to={to} className="flow-card block p-3 hover:border-[#0176d3]">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-bold text-[#0176d3]">{title}</p>
-          {subtitle ? <p className="mt-1 text-[13px] text-[#444444]">{subtitle}</p> : null}
-        </div>
+    <div className="flow-card flex items-start justify-between gap-3 p-3 hover:border-[#0176d3]">
+      <Link to={to} className="min-w-0 flex-1">
+        <p className="text-sm font-bold text-[#0176d3]">{title}</p>
+        {subtitle ? <p className="mt-1 text-[13px] text-[#444444]">{subtitle}</p> : null}
+      </Link>
+      <div className="flex shrink-0 items-center gap-2">
+        {actions}
         {badge ? <StatusBadge value={badge} /> : null}
       </div>
-    </Link>
+    </div>
   );
 }
 

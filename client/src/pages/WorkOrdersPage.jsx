@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { getRoleLabel } from "../lib/permissions.js";
+import { canEditWorkOrder, getRoleLabel } from "../lib/permissions.js";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import FormField from "../components/FormField.jsx";
 import LoadingState from "../components/LoadingState.jsx";
@@ -25,7 +25,7 @@ const emptyForm = {
 };
 
 export default function WorkOrdersPage() {
-  const { isAuthenticated, can } = useAuth();
+  const { user, isAuthenticated, can } = useAuth();
   const [workOrders, setWorkOrders] = useState([]);
   const [sites, setSites] = useState([]);
   const [assets, setAssets] = useState([]);
@@ -213,6 +213,33 @@ export default function WorkOrdersPage() {
                 .filter(Boolean)
                 .join(" · ")}
               badge={order.status}
+              actions={
+                user &&
+                (canEditWorkOrder(user, order) || user.role === "OPERATOR") ? (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={async (event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      const closed = order.status === "COMPLETED";
+                      setSubmitting(true);
+                      setError("");
+                      try {
+                        await api.post(`/api/workorders/${order.id}/${closed ? "reopen" : "complete"}`);
+                        await loadData();
+                      } catch (err) {
+                        setError(getErrorMessage(err, closed ? "Unable to open work order" : "Unable to close work order"));
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                    className="rounded bg-[#0176d3] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                  >
+                    {order.status === "COMPLETED" ? "Open" : "Close"}
+                  </button>
+                ) : null
+              }
             />
           ))}
         </div>

@@ -457,35 +457,35 @@ export default function GreentaggingDetailPage() {
                 {checklistDone}/{overallItems.length} done
               </p>
             ) : null}
-            {assignment.workOrder?.status === "COMPLETED" ? (
-              <p className="text-sm font-medium text-stone-800">
-                Work order {assignment.workOrder.code} completed {formatDate(assignment.workOrder.completedAt)}
-                {assignment.workOrder.completedBy
-                  ? ` by ${assignment.workOrder.completedBy.name || assignment.workOrder.completedBy.email}`
-                  : ""}
-              </p>
-            ) : assignment.workOrder && writable ? (
+            {assignment.workOrder && writable ? (
               <button
                 type="button"
-                disabled={submitting || checklistItems.some((item) => /^Step \d+ · /.test(item.label) && !item.completedAt)}
+                disabled={submitting}
                 onClick={async () => {
+                  const closed = assignment.workOrder.status === "COMPLETED";
                   setSubmitting(true);
                   setError("");
                   try {
-                    await api.post(`/api/workorders/${assignment.workOrder.id}/complete`);
+                    await api.post(`/api/workorders/${assignment.workOrder.id}/${closed ? "reopen" : "complete"}`);
                     await load();
                   } catch (err) {
-                    setError(getErrorMessage(err, "Unable to complete work order"));
+                    setError(getErrorMessage(err, closed ? "Unable to open work order" : "Unable to close work order"));
                   } finally {
                     setSubmitting(false);
                   }
                 }}
                 className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
-                {checklistItems.some((item) => /^Step \d+ · /.test(item.label) && !item.completedAt)
-                  ? "Finish the Case A checks to complete"
-                  : `Complete ${assignment.workOrder.code}`}
+                {assignment.workOrder.status === "COMPLETED" ? "Open work order" : "Close work order"}
               </button>
+            ) : null}
+            {assignment.workOrder?.status === "COMPLETED" ? (
+              <p className="text-sm font-medium text-stone-800">
+                Closed {formatDate(assignment.workOrder.completedAt)}
+                {assignment.workOrder.completedBy
+                  ? ` by ${assignment.workOrder.completedBy.name || assignment.workOrder.completedBy.email}`
+                  : ""}
+              </p>
             ) : null}
           </div>
         </div>

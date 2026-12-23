@@ -7,6 +7,7 @@ const { createWorkOrderWithCode } = require("../services/workOrderCode");
 const { applyStatusTimestamps } = require("../services/workOrderStatus");
 const { canEditWorkOrder, filterWorkOrderUpdate } = require("../services/workOrderAccess");
 const { recordAudit } = require("../services/auditService");
+const { notifyWorkOrderAssigned } = require("../services/notifyService");
 const { getAccessibleSiteIds, buildSiteIdFilter, assertSiteAccess } = require("../services/siteAccessService");
 const { hasPermission } = require("../lib/permissions");
 const { USER_PUBLIC_SELECT } = require("../lib/userSelect");
@@ -111,6 +112,14 @@ router.post("/", ...workOrdersCreate, validate(createWorkOrderSchema), async (re
       metadata: { code: workOrder.code, siteId: workOrder.siteId, assigneeId: workOrder.assigneeId || null },
     });
 
+    if (workOrder.assigneeId) {
+      void notifyWorkOrderAssigned({
+        workOrderId: workOrder.id,
+        assigneeId: workOrder.assigneeId,
+        actorId: req.user.id,
+      });
+    }
+
     res.status(201).json(workOrder);
   } catch (error) {
     if (error.status === 403) {
@@ -142,9 +151,10 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
     const greentag = Boolean(existing.greenTagAssignment);
     const allowed =
       canEditWorkOrder(req.user, existing) ||
+      req.user.role === "OPERATOR" ||
       (greentag && hasPermission(req.user.role, "greentagging:write"));
     if (!allowed) {
-      return res.status(403).json({ error: "Forbidden", message: "You cannot complete this work order" });
+      return res.status(403).json({ error: "Forbidden", message: "You cannot close this work order" });
     }
 
     if (existing.status === "COMPLETED") {
@@ -156,11 +166,6 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
       /^Step \d+ · /.test(item.label),
     );
     const openSteps = steps.filter((item) => !item.completedAt);
-    if (openSteps.length) {
-      return res.status(400).json({
-        error: `${openSteps.length} Case A checks are still open.`,
-      });
-    }
 
     if (existing.status !== "COMPLETED") {
       const now = new Date();
@@ -176,7 +181,7 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
       const caseIds = (existing.greenTagAssignment?.cases || [])
         .filter((item) => isCaseATitle(item.title))
         .map((item) => item.id);
-      if (caseIds.length) {
+      if (caseIds.length && openSteps.length === 0) {
         await prisma.greenTagCase.updateMany({
           where: { id: { in: caseIds }, status: { not: "COMPLETED" } },
           data: { status: "COMPLETED", completedAt: now },
@@ -192,8 +197,63 @@ router.post("/:id/complete", ...workOrdersUpdate, async (req, res, next) => {
           assetId: existing.assetId,
           assignmentId: existing.greenTagAssignment?.id || null,
           checks: steps.length,
+          openChecks: openSteps.length,
           completedAt: now.toISOString(),
         },
+      });
+    }
+
+    const order = await findVisibleWorkOrder(req.user, existing.id);
+    res.json(order);
+  } catch (error) {
+    if (error.status === 403) {
+      return res.status(403).json({ error: "Forbidden", message: error.message });
+    }
+    if (error.status === 400) {
+      return res.status(400).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+router.post("/:id/reopen", ...workOrdersUpdate, async (req, res, next) => {
+  try {
+    const existing = await prisma.workOrder.findUnique({
+      where: { id: req.params.id },
+      include: { greenTagAssignment: { include: { cases: true } } },
+    });
+    if (!existing) return res.status(404).json({ error: "Work order not found" });
+    await assertSiteAccess(req.user, existing.siteId);
+
+    const greentag = Boolean(existing.greenTagAssignment);
+    const allowed =
+      canEditWorkOrder(req.user, existing) ||
+      req.user.role === "OPERATOR" ||
+      (greentag && hasPermission(req.user.role, "greentagging:write"));
+    if (!allowed) {
+      return res.status(403).json({ error: "Forbidden", message: "You cannot open this work order" });
+    }
+
+    if (existing.status !== "OPEN") {
+      await prisma.workOrder.update({
+        where: { id: existing.id },
+        data: { status: "OPEN", completedAt: null, completedById: null },
+      });
+      const caseIds = (existing.greenTagAssignment?.cases || [])
+        .filter((item) => isCaseATitle(item.title) && item.status === "COMPLETED")
+        .map((item) => item.id);
+      if (caseIds.length) {
+        await prisma.greenTagCase.updateMany({
+          where: { id: { in: caseIds } },
+          data: { status: "IN_PROGRESS", completedAt: null },
+        });
+      }
+      await recordAudit({
+        action: "workorder.reopened",
+        entityType: "workorder",
+        entityId: existing.id,
+        actorId: req.user.id,
+        metadata: { code: existing.code, previousStatus: existing.status },
       });
     }
 
@@ -250,6 +310,14 @@ router.patch("/:id", ...workOrdersUpdate, validate(updateWorkOrderSchema), async
       actorId: req.user.id,
       metadata: filtered,
     });
+
+    if (data.assigneeId && data.assigneeId !== existing.assigneeId) {
+      void notifyWorkOrderAssigned({
+        workOrderId: workOrder.id,
+        assigneeId: data.assigneeId,
+        actorId: req.user.id,
+      });
+    }
 
     res.json(workOrder);
   } catch (error) {

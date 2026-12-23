@@ -61,11 +61,12 @@ export default function WorkOrderDetailPage() {
     /^Step \d+ · /.test(item.label),
   );
   const openChecks = caseAItems.filter((item) => !item.completedAt).length;
-  const canComplete =
-    workOrder &&
-    workOrder.status !== "COMPLETED" &&
-    workOrder.status !== "CANCELLED" &&
-    ((workOrder.greenTagAssignment && can("greentagging:write")) || editable);
+  const canOpenClose =
+    Boolean(workOrder) &&
+    Boolean(user) &&
+    (canEditWorkOrder(user, workOrder) ||
+      user.role === "OPERATOR" ||
+      (workOrder.greenTagAssignment && can("greentagging:write")));
   const canLogTime =
     workOrder &&
     user &&
@@ -120,16 +121,16 @@ export default function WorkOrderDetailPage() {
     loadWorkOrder();
   }, [id, user?.role]);
 
-  async function completeWorkOrder() {
+  async function setWorkOrderClosed(closed) {
     setSubmitting(true);
     setError("");
     try {
-      const response = await api.post(`/api/workorders/${id}/complete`);
+      const response = await api.post(`/api/workorders/${id}/${closed ? "complete" : "reopen"}`);
       setWorkOrder(response.data);
       setTimeEntries(response.data.timeEntries || []);
       setForm((current) => ({ ...current, status: response.data.status }));
     } catch (err) {
-      setError(getErrorMessage(err, "Unable to complete work order"));
+      setError(getErrorMessage(err, closed ? "Unable to close work order" : "Unable to open work order"));
     } finally {
       setSubmitting(false);
     }
@@ -247,6 +248,26 @@ export default function WorkOrderDetailPage() {
           <div className="flex items-center gap-3">
             <StatusBadge value={workOrder.status} />
             <StatusBadge value={workOrder.priority} />
+            {canOpenClose && workOrder.status !== "COMPLETED" ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setWorkOrderClosed(true)}
+                className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : "Close work order"}
+              </button>
+            ) : null}
+            {canOpenClose && workOrder.status === "COMPLETED" ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setWorkOrderClosed(false)}
+                className="rounded border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-900 disabled:opacity-60"
+              >
+                {submitting ? "Saving..." : "Open work order"}
+              </button>
+            ) : null}
             <Link to="/workorders" className="rounded border border-stone-200 px-4 py-2 text-sm font-medium">
               Back to work orders
             </Link>
@@ -256,32 +277,35 @@ export default function WorkOrderDetailPage() {
 
       <ErrorBanner message={error} />
 
-      {workOrder.status === "COMPLETED" || canComplete ? (
+      {workOrder.status === "COMPLETED" || canOpenClose ? (
         <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
-          {workOrder.status === "COMPLETED" ? (
-            <p className="text-sm font-medium text-stone-900">
-              Completed {formatDate(workOrder.completedAt)}
-              {workOrder.completedBy
-                ? ` by ${workOrder.completedBy.name || workOrder.completedBy.email}`
-                : ""}
-              .
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-stone-700">
+              {workOrder.status === "COMPLETED"
+                ? `Closed ${formatDate(workOrder.completedAt)}${
+                    workOrder.completedBy
+                      ? ` by ${workOrder.completedBy.name || workOrder.completedBy.email}`
+                      : ""
+                  }.`
+                : `Closing records your name and the time.${
+                    openChecks ? ` ${openChecks} Case A checks are still open.` : ""
+                  }`}
             </p>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-stone-600">
-                Completing records your name and the time on this work order.
-                {openChecks ? ` ${openChecks} Case A checks are still open.` : ""}
-              </p>
+            {canOpenClose ? (
               <button
                 type="button"
-                disabled={submitting || openChecks > 0}
-                onClick={completeWorkOrder}
+                disabled={submitting}
+                onClick={() => setWorkOrderClosed(workOrder.status !== "COMPLETED")}
                 className="rounded bg-[#0176d3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
-                {submitting ? "Saving..." : openChecks ? `${openChecks} checks still open` : "Complete work order"}
+                {submitting
+                  ? "Saving..."
+                  : workOrder.status === "COMPLETED"
+                    ? "Open work order"
+                    : "Close work order"}
               </button>
-            </div>
-          )}
+            ) : null}
+          </div>
         </section>
       ) : null}
 
