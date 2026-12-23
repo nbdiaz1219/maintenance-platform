@@ -4,6 +4,7 @@ const {
   getApp,
   registerUser,
   createSite,
+  createAsset,
   setupDbHooks,
   authHeader,
 } = require("./helpers");
@@ -53,6 +54,26 @@ describeIfDb("work order routes", () => {
       .set(authHeader(token));
     expect(detailResponse.status).toBe(200);
     expect(detailResponse.body.title).toBe("Fix pump");
+  });
+
+  it("returns earlier work orders for the same asset", async () => {
+    const { response: assetResponse } = await createAsset(app, token, siteId, { name: "EMTA013" });
+    const older = await request(app)
+      .post("/api/workorders")
+      .set(authHeader(token))
+      .send({ title: "First visit", siteId, assetId: assetResponse.body.id });
+    const current = await request(app)
+      .post("/api/workorders")
+      .set(authHeader(token))
+      .send({ title: "Second visit", siteId, assetId: assetResponse.body.id });
+
+    const detail = await request(app)
+      .get(`/api/workorders/${current.body.id}`)
+      .set(authHeader(token));
+
+    expect(detail.status).toBe(200);
+    expect(detail.body.previousWorkOrders.map((order) => order.id)).toEqual([older.body.id]);
+    expect(detail.body.previousWorkOrders[0].code).toBe(older.body.code);
   });
 
   it("returns 404 for a missing work order", async () => {

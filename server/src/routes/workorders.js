@@ -51,10 +51,39 @@ const workOrderDetailInclude = {
 
 async function findVisibleWorkOrder(user, id) {
   const siteIds = await getAccessibleSiteIds(user);
-  return prisma.workOrder.findFirst({
+  const order = await prisma.workOrder.findFirst({
     where: { id, ...buildSiteIdFilter(siteIds) },
     include: workOrderDetailInclude,
   });
+  if (!order) return null;
+
+  const previousWorkOrders = order.assetId
+    ? await prisma.workOrder.findMany({
+        where: {
+          assetId: order.assetId,
+          id: { not: order.id },
+          ...buildSiteIdFilter(siteIds),
+        },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          status: true,
+          priority: true,
+          createdAt: true,
+          startedAt: true,
+          completedAt: true,
+          operatorComment: true,
+          qaSignedOffAt: true,
+          assignee: workOrderUserInclude,
+          completedBy: workOrderUserInclude,
+          qaSignedOffBy: workOrderUserInclude,
+        },
+        orderBy: { createdAt: "desc" },
+      })
+    : [];
+
+  return { ...order, previousWorkOrders };
 }
 
 function canParticipate(user, existing) {

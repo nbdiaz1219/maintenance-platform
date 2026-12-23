@@ -456,6 +456,62 @@ export default function WorkOrderDetailPage() {
         </section>
       ) : null}
 
+      <section className="mb-6 rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
+        <h3 className="text-lg font-semibold">Previous work orders</h3>
+        <p className="mt-1 text-sm text-stone-600">
+          {workOrder.asset
+            ? `Earlier jobs for ${workOrder.asset.name}.`
+            : "This work order has no asset, so there is no unit history to show."}
+        </p>
+        {workOrder.previousWorkOrders?.length ? (
+          <ul className="mt-4 divide-y divide-stone-200 overflow-hidden rounded border border-stone-200">
+            {workOrder.previousWorkOrders.map((order) => (
+              <li key={order.id}>
+                <Link
+                  to={`/workorders/${order.id}`}
+                  className="block px-4 py-3 transition-colors hover:bg-stone-50"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-stone-900">
+                      {order.code} · {order.title}
+                    </p>
+                    <span className="flex items-center gap-2">
+                      <StatusBadge value={order.priority} />
+                      <StatusBadge value={order.status} />
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-stone-500">
+                    {[
+                      `Opened ${formatDate(order.createdAt)}`,
+                      order.assignee ? `Assigned ${order.assignee.name || order.assignee.email}` : null,
+                      order.completedAt
+                        ? `Closed ${formatDate(order.completedAt)}${
+                            order.completedBy ? ` by ${order.completedBy.name || order.completedBy.email}` : ""
+                          }`
+                        : null,
+                      order.qaSignedOffAt
+                        ? `Signed off ${formatDate(order.qaSignedOffAt)}${
+                            order.qaSignedOffBy
+                              ? ` by ${order.qaSignedOffBy.name || order.qaSignedOffBy.email}`
+                              : ""
+                          }`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {order.operatorComment ? (
+                    <p className="mt-2 line-clamp-2 text-sm text-stone-700">{order.operatorComment}</p>
+                  ) : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : workOrder.asset ? (
+          <p className="mt-4 text-sm text-stone-500">No earlier work orders for this asset.</p>
+        ) : null}
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded border border-stone-200 bg-white p-6 shadow-[0_2px_2px_0_rgba(0,0,0,0.1)]">
           <h3 className="text-lg font-semibold">Timeline</h3>
